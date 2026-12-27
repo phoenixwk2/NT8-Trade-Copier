@@ -1,0 +1,13 @@
+# Environment variables (store local paths and API keys here)
+.env
+.env.*
+
+# Editor & IDE settings (often store machine-specific absolute paths)
+.vscode/
+.idea/
+.claude/
+*.suo
+*.user
+
+# macOS system files
+.DS_Store
