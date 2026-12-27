@@ -1,0 +1,190 @@
+# Trade Copier: V1 specification
+
+A compiled NinjaTrader 8 add-on that copies trading from a Master to its Followers without a chart. It ports the V5
+indicator in [reference/SimpleTradeCopierV5.cs](../reference/SimpleTradeCopierV5.cs).
+
+Terms in capitals are defined in [GLOSSARY.md](../GLOSSARY.md). Items marked **Verify** are assumptions about
+NinjaTrader that must be checked on the Windows PC before code relies on them.
+
+## Ground rules
+
+- V5 is the authority on trading behavior. Unless "Changes from V5" lists a difference, port the logic as it is,
+  including its safety limits, prompts, retry counts and timings.
+- Keep V5's threading rules: one worker thread per Copy Group, no NinjaTrader calls while the bookkeeping lock is held,
+  and NinjaTrader event handlers that only capture data and hand it off.
+- This software sends live orders. Test on Sim accounts only until the whole checklist passes.
+
+## Deliverable
+
+- One file, `TradeCopier.dll`, built in Visual Studio with C# on .NET Framework 4.8.
+- Opened from Control Center > New > Trade Copier. No chart is needed.
+- It runs inside the NinjaTrader process. It is not a separate program.
+
+## Copy Groups
+
+- V1 supports several Copy Groups. Each has its own Master, Followers, mode, settings, ON/OFF switch and RESET, and is
+  one instance of the copy engine.
+- An account may belong to only one active Copy Group, as Master or Follower. Enabling a group that shares an account
+  with an active group is refused, naming the account.
+- Followers are picked from a checklist of known accounts, with no fixed limit. Saved accounts that are not connected
+  stay listed as "not connected".
+- A group refuses to enable if any saved account cannot be found.
+- Accounts and settings are locked while the group is copying or enabling.
+
+### Settings per group
+
+Sizing applies to every Follower in the group.
+
+| Setting | Default | Range |
+|---|---|---|
+| Mode | Execution | Execution, Order |
+| Use quantity multiplier | Off | |
+| Quantity multiplier | 1.0 | 0.1 to 10 (whole numbers only in Order Mode) |
+| Max position per account | 10 | 1 to 1000 |
+| Modify throttle (ms) | 250 | 100 to 5000 |
+| Auto-Correct | Off | |
+| Correct missed entries | Off | |
+| Auto-Correct interval (s) | 10 | 3 to 900 |
+| Auto-Correct settle time (s) | 3 | 1 to 60 |
+| Auto-Correct max attempts | 2 | 1 to 5 |
+| Auto-Correct cooldown (s) | 60 | 10 to 600 |
+
+## Changes from V5
+
+1. **Host.** The add-on owns copying and the window is a view of it. See
+   [ADR 0001](adr/0001-add-on-owns-copying-window-is-a-view.md).
+2. **Instruments.** All instruments are always copied. The "chart's instrument only" setting is gone.
+3. **Reload handoff.** Removed. Copying always starts off after a NinjaTrader restart or add-on reload.
+4. **Closing the window** while any group is copying shows a warning, then leaves copying on.
+5. **Master disconnect.** The group stays on, is flagged Out of Sync and logs a warning. The flag stays until RESET or
+   the next enable. This sends no orders. V5 gave no warning, and Master fills it missed left its position count wrong.
+6. **Missing accounts** block enabling. V5 warned and carried on without them.
+7. **Order tag.** Orders are tagged `TCA` instead of `TCv5`.
+8. **V5 on the same accounts.** Enabling is refused if any account in the group has working orders tagged `TCv5`. An
+   idle V5 that is switched on cannot be detected, so the README must say never to run both on the same accounts.
+9. **RESET on a group that is off** is refused if any of its accounts belongs to an active group. V5 had no such check;
+   it follows from the one-active-group rule.
+10. **Logging** goes to the add-on's own files instead of the NinjaScript Output window. "Log to Output" and "Show
+    Statistics" are gone.
+
+Two V5 details that are easy to lose in the port:
+
+- V5 finds its accounts when the indicator loads. The add-on loads before connections exist, so accounts must be looked
+  up when a group is enabled or RESET.
+- V5 keeps listening to Follower order events after copying is turned off, so orders still in flight are followed to the
+  end. Do not unsubscribe while any remain.
+
+## Window
+
+- **Status strip**, always visible: one compact row per Copy Group with Master, Follower count, mode, status, ON/OFF and
+  RESET.
+- **Dashboard tab**, first and read-only.
+- **Copy Groups tab**: add, edit and remove groups, their Followers and their settings.
+- **Log panel**: live log, shown only in debug mode.
+- There is no single switch for all groups.
+
+### Dashboard
+
+Covers the current session only. It refreshes about once a second, only while the window is open, and never on the order
+path. ON/OFF and Out of Sync changes show immediately.
+
+KPI tiles:
+
+- Total P&L for the day across all accounts in Copy Groups
+- Followers in sync, for example 9 of 10
+- Orders sent, filled and failed
+- Average slippage against the Master's fill, in ticks. This counts Execution Mode copies and Order Mode market orders.
+  V5 compares Order Mode limit and stop fills with their own order price, so those stay in the log and out of this figure.
+- Average copy delay, from the add-on receiving the Master fill to it receiving the Follower fill, on this PC's clock.
+  Execution Mode only.
+
+Account table, one row per account under its Master:
+
+- Connection status
+- Net position against its Follower Target, per instrument
+- Working order count
+- Unrealized, realized and total P&L for the day
+- Account balance
+
+**Verify** which of these money figures NinjaTrader supplies for each connection type. Show a blank, not zero, when one
+is missing.
+
+### Trading performance
+
+Per account, for the current session. A trade is counted when a position returns to flat or reverses.
+
+- Win rate
+- Profit factor
+- Average win and average loss
+- Expectancy per trade
+- Maximum drawdown
+
+Sharpe and Sortino are left to the multi-day version, because both are normally worked out from a series of daily
+returns, which one session does not have.
+
+## Settings storage
+
+- Copy Groups and settings are saved in the add-on's own file in the NinjaTrader user folder.
+- The workspace remembers only the window's placement.
+- An unreadable file must not be overwritten without keeping a copy, and must not stop NinjaTrader from starting.
+
+## Logging
+
+- Daily files in the add-on's own folder under the NinjaTrader user folder.
+- **Normal:** orders, fills, warnings, errors and answers to prompts.
+- **Debug:** one global switch, off by default, that can be changed while copying. It adds order-event detail, decision
+  detail and timings.
+- Files are deleted after 30 days, which is adjustable. Each file has a size cap, after which a new one starts.
+- A background thread writes the files, so logging never delays an order.
+- Warnings and errors also go to NinjaTrader's Log tab.
+- Log files contain account names, so they never go in the repository.
+
+## Project structure
+
+- One Visual Studio project, with the UI written in C# rather than XAML.
+- V5's single file is split into a few files by responsibility. The engine knows nothing about the window.
+- The NinjaTrader folder is a build setting kept out of the repository. No personal paths and no NinjaTrader DLLs are
+  committed.
+
+## Build order
+
+All coding, building and testing happens on the Windows PC.
+
+1. **Load test.** A minimal add-on that only adds the menu item. **Verify** whether NinjaTrader finds it when the DLL is
+   placed in `bin\Custom`, or whether it needs importing; which NinjaTrader DLLs it must reference; and what updating the
+   DLL requires, including whether NinjaTrader must be restarted. Record the answers in the README.
+2. **Engine**, ported with Execution Mode, Order Mode, RESET and Auto-Correct.
+3. **Window**: status strip, Copy Groups tab, saved settings.
+4. **Logging** in full, including debug mode and retention. Basic file logging comes with the engine.
+5. **Dashboard.**
+6. **Acceptance checklist** on Sim accounts.
+
+## Acceptance checklist
+
+Run on Sim accounts, comparing with V5's expected behavior. Write the detailed steps in `docs/test-checklist.md`.
+
+- [ ] Execution Mode: entry, add, partial fill, partial exit, reversal, flat
+- [ ] Order Mode: market, limit, stop market, stop limit and MIT orders; modify; cancel
+- [ ] Order Mode: OCO brackets, trailing stop, exits Held until the Follower has a position
+- [ ] Multiplier, max position cap and the 2 x max position block
+- [ ] Rejected Follower order flags Out of Sync
+- [ ] Follower disconnects and reconnects
+- [ ] Master disconnects and reconnects: warning and flag, no orders sent
+- [ ] Enable with Followers out of line, Master orders already working, and Orphans
+- [ ] RESET with copying on and off, including the prompt about unmanaged orders
+- [ ] Auto-Correct: stray, oversized, wrong side, missed entry, giving up after max attempts
+- [ ] Two active groups at once; a shared account is refused, both for enabling and for RESET
+- [ ] Working `TCv5` orders block enabling
+- [ ] Closing and reopening the window while copying
+- [ ] Switching workspaces while copying
+- [ ] NinjaTrader restart: copying off, settings kept, leftover orders offered for re-linking
+- [ ] NinjaScript recompile while copying
+- [ ] Debug switched on and off while copying; old logs deleted
+
+## Not in V1
+
+- Multi-day performance tracking and history, including Sharpe and Sortino, planned for a later version
+- Charts and equity curves
+- Sizing per Follower
+- An instrument list
+- Licensing, obfuscation or an installer

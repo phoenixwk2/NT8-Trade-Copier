@@ -11,3 +11,15 @@
 
 # macOS system files
 .DS_Store
+
+# Third-party AI skills (kept locally, not published)
+.agents/
+skills-lock.json
+
+# Visual Studio build output
+.vs/
+bin/
+obj/
+
+# NinjaTrader's own assemblies are proprietary
+NinjaTrader*.dll
