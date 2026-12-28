@@ -243,10 +243,7 @@ namespace TradeCopier.Tests
             }
         }
 
-        // Records V5's behavior, which the port keeps; it is not what we would want. The Master's target fills first, its
-        // stop is cancelled by OCO, the engine cancels the Follower's stop, and OCO then takes the Follower's target too.
-        // The Follower is left in the position without a bracket, flagged. Assumes cancelling one OCO leg cancels the other.
-        public static void Order_V5Behavior_MasterTargetFillsFirst_FollowerLosesBracket()
+        public static void Order_MasterTargetFillsFirst_FollowerKeepsBracket()
         {
             using (Bench b = OrderBench(1))
             {
@@ -254,9 +251,160 @@ namespace TradeCopier.Tests
                 b.Place(b.M, OrderAction.Buy, 2);
                 b.Place(b.M, OrderAction.Sell, 2, OrderType.StopMarket, 0, 4980, "brk");
                 Order target = b.Place(b.M, OrderAction.Sell, 2, OrderType.Limit, 5010, 0, "brk");
-                b.Eq(2, b.F[0].LiveOrders.Count, "bracket live");
                 b.Fill(target);
-                b.Nets("still long", 2); b.Eq(0, b.F[0].LiveOrders.Count, "bracket gone"); b.True(b.OutOfSync, "flagged");
+                b.Nets("still long", 2); b.Eq(2, b.F[0].LiveOrders.Count, "bracket still protects it"); b.True(!b.OutOfSync, "not flagged");
+                b.Fill(b.F[0].LiveOrders.Single(o => o.OrderType == OrderType.Limit));
+                b.Nets("flat", 0); b.Eq(0, b.F[0].LiveOrders.Count, "stop gone"); b.True(!b.OutOfSync, "in sync");
+            }
+        }
+
+        public static void Order_MasterCancelsBracketByHand_FollowerCancelsToo()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.Place(b.M, OrderAction.Buy, 1);
+                Order stop = b.Place(b.M, OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, "brk");
+                b.Place(b.M, OrderAction.Sell, 1, OrderType.Limit, 5010, 0, "brk");
+                b.M.Cancel(new[] { stop }); b.Settle();
+                b.Eq(0, b.F[0].LiveOrders.Count, "bracket cancelled");
+            }
+        }
+
+        public static void Order_OcoEntries_UnfilledPairIsStillCancelled()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                Order buy = b.Place(b.M, OrderAction.Buy, 1, OrderType.Limit, 4990, 0, "ent");
+                b.Place(b.M, OrderAction.SellShort, 1, OrderType.Limit, 5010, 0, "ent");
+                b.Fill(buy);
+                b.True(b.F[0].LiveOrders.All(o => o.OrderAction != OrderAction.SellShort), "no entry left on the wrong side");
+            }
+        }
+
+        public static void Order_ReAdoptedBracketGetsUnusedOco()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.Place(b.M, OrderAction.Buy, 1);
+                b.Place(b.M, OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, "brk");
+                b.Place(b.M, OrderAction.Sell, 1, OrderType.Limit, 5010, 0, "brk");
+                b.Disable(); b.F[0].Cancel(b.F[0].LiveOrders); b.Settle(); b.Enable();
+                Order[] legs = b.F[0].LiveOrders.ToArray();
+                b.Eq(2, legs.Length, "bracket live again"); b.True(legs[0].Oco == legs[1].Oco, "legs share an id"); b.True(!b.OutOfSync, "in sync");
+            }
+        }
+
+        public static void Order_NewLegJoinsRelinkedOco()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.Place(b.M, OrderAction.Buy, 1);
+                Order target = b.Place(b.M, OrderAction.Sell, 1, OrderType.Limit, 5010, 0, "brk");
+                b.Disable();
+                // Listed before the re-linked leg, so the order of adoption matters
+                Order stop = b.Place(b.M, OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, "brk");
+                lock (b.M.Orders) { b.M.Orders.Remove(stop); b.M.Orders.Insert(0, stop); }
+                b.Enable();
+                Order[] legs = b.F[0].LiveOrders.ToArray();
+                b.Eq(2, legs.Length, "both legs live"); b.Eq(legs[0].Oco, legs[1].Oco, "shared OCO id");
+            }
+        }
+
+        public static void Order_PartFilledTwinFollowsMasterPrice()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                Order o = b.Place(b.M, OrderAction.Buy, 3, OrderType.Limit, 4990);
+                Order twin = b.F[0].LiveOrders.Single();
+                b.Fill(twin, 1); Thread.Sleep(300);
+                b.Modify(o, 3, 4995, 0);
+                b.Until(() => twin.LimitPrice == 4995, "price to follow", 1500); b.Eq(3, twin.Quantity, "quantity kept");
+                b.Fill(twin); b.Nets("filled", 3); b.True(!b.OutOfSync, "in sync");
+            }
+        }
+
+        public static void Order_PartFilledStopKeepsCoveringTheRest()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.Place(b.M, OrderAction.Buy, 3);
+                Order stop = b.Place(b.M, OrderAction.Sell, 3, OrderType.StopMarket, 0, 4980);
+                Order twin = b.F[0].LiveOrders.Single();
+                b.Fill(twin, 1); Thread.Sleep(300);
+                b.Modify(stop, 3, 0, 4985);
+                b.Until(() => twin.StopPrice == 4985, "stop to follow", 1500);
+                Thread.Sleep(1500); b.Settle();
+                b.Eq(3, twin.Quantity, "1 filled + 2 still held"); b.Fill(twin); b.Nets("flat", 0);
+            }
+        }
+
+        public static void Order_MasterShrinksBelowFollowerFill_RestCancelled()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                Order o = b.Place(b.M, OrderAction.Buy, 3, OrderType.Limit, 4990);
+                b.Fill(b.F[0].LiveOrders.Single(), 2); Thread.Sleep(300);
+                b.Modify(o, 1, 4990, 0); Thread.Sleep(400); b.Settle();
+                b.Eq(0, b.F[0].LiveOrders.Count, "rest cancelled"); b.True(b.OutOfSync, "flagged, it holds 2 of 1");
+            }
+        }
+
+        public static void Order_AdoptPartFilledEntryEndsLikeMaster()
+        {
+            foreach (int already in new[] { 2, 0 })
+                using (Bench b = OrderBench(1))
+                {
+                    Order o = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990); b.Fill(o, 2);
+                    if (already > 0) b.SetPosition(b.F[0], already);
+                    b.Enable();
+                    Order twin = b.F[0].LiveOrders.Single();
+                    b.Eq(5 - already, twin.Quantity, "sends what the follower lacks");
+                    Thread.Sleep(300); b.Modify(o, 5, 4985, 0);
+                    b.Until(() => twin.LimitPrice == 4985, "modify", 1500); b.Eq(5 - already, twin.Quantity, "quantity after a modify");
+                    b.Disable(); b.Enable(); Thread.Sleep(300); b.Modify(o, 5, 4984, 0);
+                    b.Until(() => twin.LimitPrice == 4984, "modify after re-link", 1500); b.Eq(5 - already, twin.Quantity, "quantity after a re-link");
+                    b.Fill(o); b.Fill(twin); b.Nets("same as master", 5);
+                }
+        }
+
+        public static void Order_PlacedWhileEnablingIsMirrored()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Place(b.F[0], OrderAction.Buy, 1, OrderType.Limit, 4990, name: "TCA_O_gone");
+                b.OnPrompt = () => b.Place(b.M, OrderAction.Buy, 1, OrderType.Limit, 4985);
+                b.Enable();
+                b.Eq(4985.0, b.F[0].LiveOrders.Single().LimitPrice, "mirrored");
+            }
+        }
+
+        public static void Order_DeclinedOrdersStayIgnoredWhenOneIsPlacedWhileEnabling()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Answers["Already Working"] = PromptAnswer.No;
+                b.Place(b.M, OrderAction.Buy, 1, OrderType.Limit, 4990);
+                b.OnPrompt = () => b.Place(b.M, OrderAction.Buy, 1, OrderType.Limit, 4985);
+                b.Enable();
+                b.Eq(4985.0, b.F[0].LiveOrders.Single().LimitPrice, "only the new one is mirrored");
+            }
+        }
+
+        public static void Order_MasterFillsWhileEnablingIsFlagged()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Place(b.F[0], OrderAction.Buy, 1, OrderType.Limit, 4990, name: "TCA_O_gone");
+                b.OnPrompt = () => b.SetPosition(b.M, 1);
+                b.Enable();
+                b.True(b.OutOfSync, "flagged");
             }
         }
 
@@ -635,6 +783,65 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Reset_RefusedWhileMasterDisconnected()
+        {
+            using (Bench b = new Bench(1))
+            {
+                b.Enable(); b.Place(b.M, OrderAction.Buy, 1);
+                b.M.Connection.Set(ConnectionStatus.Disconnected); b.SetPosition(b.M, 0);
+                b.Reset(); b.Nets("kept", 1); b.True(b.Warnings.Any(w => w.Contains("not connected")), "told why");
+                b.Disable(); b.Reset(); b.Nets("kept when off", 1); b.True(!b.Engine.IsLocked, "unlocked");
+            }
+        }
+
+        public static void Reset_AbortsIfMasterDisconnectsWhilePromptIsOpen()
+        {
+            using (Bench b = new Bench(2))
+            {
+                b.SetPosition(b.M, 1); b.SetPosition(b.F[0], 1);
+                b.Engine = b.NewEngine(b.Settings);
+                b.OnPrompt = () => { b.M.Connection.Set(ConnectionStatus.Disconnected); b.SetPosition(b.M, 0); };
+                b.Reset(); b.Nets("untouched", 1, 0); b.True(b.OutOfSync, "flagged");
+            }
+        }
+
+        public static void Reset_AbortsIfPositionsChangeWhilePromptIsOpen()
+        {
+            using (Bench b = new Bench(2))
+            {
+                b.SetPosition(b.M, 1); b.SetPosition(b.F[0], 1);
+                Order stop = b.Place(b.F[0], OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, name: "Stop1");
+                b.Engine = b.NewEngine(b.Settings); b.OnPrompt = () => b.SetPosition(b.M, 0);
+                b.Reset(); b.Nets("nothing unconfirmed", 1, 0); b.True(stop.Live && b.OutOfSync, "stop kept, flagged");
+            }
+        }
+
+        public static void Reset_AbortHappensBeforeStopsAreCancelled()
+        {
+            using (Bench b = new Bench(2))
+            {
+                b.SetPosition(b.F[0], 1);
+                Order stop = b.Place(b.F[0], OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, name: "Stop1");
+                b.Engine = b.NewEngine(b.Settings); b.OnPrompt = () => { b.SetPosition(b.M, 1); b.SetPosition(b.F[1], -1); };
+                b.Reset(); b.True(stop.Live, "stop kept"); b.Nets("untouched", 1, -1); b.True(b.OutOfSync, "flagged");
+            }
+        }
+
+        public static void Reset_AbortsIfAnOrderFillsInsteadOfCancelling()
+        {
+            using (Bench b = new Bench(1))
+            {
+                b.SetPosition(b.F[0], 1);
+                Order stop = b.Place(b.F[0], OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, name: "Stop1");
+                b.F[0].IgnoreCancels = true;
+                b.Engine = b.NewEngine(b.Settings); b.Engine.Reset(b);
+                b.Until(() => b.F[0].Cancels > 0, "cancel");
+                b.Market.Post(() => { stop.Filled = 1; b.F[0].Raise(stop, OrderState.Filled); });   // position not updated yet
+                b.Until(() => !b.Engine.IsLocked, "RESET to end");
+                b.True(b.F[0].AllOrders.All(o => o.Name != "TCA_SYNC"), "did not sell a second time"); b.True(b.OutOfSync, "flagged");
+            }
+        }
+
         public static void MasterDisconnect_DuringEnablePromptIsFlagged()
         {
             using (Bench b = new Bench(1))
@@ -705,6 +912,82 @@ namespace TradeCopier.Tests
                 b.Enable(); b.F[0].RejectNext = 100; b.SetPosition(b.F[0], 1);
                 b.Until(() => b.Log.Contains("gave up"), "giving up", 16000);
                 Thread.Sleep(4000); b.Eq(1, b.F[0].Submits, "one attempt only"); b.True(b.OutOfSync, "flagged");
+            }
+        }
+
+        private static Bench AutoOrderBench(int followers = 1)
+        {
+            Bench b = AutoBench(followers);
+            b.Settings.Mode = CopyGroupMode.Order;
+            return b;
+        }
+
+        public static void Auto_FollowerEntryFillsFirstIsKept()
+        {
+            using (Bench b = AutoOrderBench())
+            {
+                b.Enable();
+                Order o = b.Place(b.M, OrderAction.Buy, 1, OrderType.Limit, 4990);
+                b.Fill(b.F[0].LiveOrders.Single()); Thread.Sleep(8000); b.Nets("kept", 1);
+                b.M.Cancel(new[] { o });
+                b.Until(() => b.F[0].Net(b.Es) == 0, "stray once the master gives up", 11000);
+            }
+        }
+
+        public static void Auto_EntryFilledWhileOffIsKept()
+        {
+            using (Bench b = AutoOrderBench(2))
+            {
+                b.Enable();
+                b.Place(b.M, OrderAction.Buy, 1, OrderType.Limit, 4990);
+                b.Disable(); b.Fill(b.F[0].LiveOrders.Single()); b.Enable();
+                Thread.Sleep(8000); b.Nets("kept", 1, 0);
+            }
+        }
+
+        public static void Auto_FollowerExitFillsFirstIsNotReentered()
+        {
+            using (Bench b = AutoOrderBench())
+            {
+                b.Settings.CorrectMissedEntries = true;
+                b.Enable();
+                b.Place(b.M, OrderAction.Buy, 1);
+                b.Place(b.M, OrderAction.Sell, 1, OrderType.Limit, 5010);
+                b.Fill(b.F[0].LiveOrders.Single()); Thread.Sleep(8000);
+                b.Nets("not bought back", 0); b.True(b.OutOfSync, "but flagged");
+            }
+        }
+
+        public static void Auto_CancelsManagedExitBeforeFlattening()
+        {
+            using (Bench b = AutoOrderBench())
+            {
+                b.Enable();
+                b.Place(b.M, OrderAction.Buy, 1);
+                Order exit = b.Place(b.M, OrderAction.Sell, 1, OrderType.Limit, 5010);
+                Order twin = b.F[0].LiveOrders.Single();
+                b.F[0].HoldMarketOrders = true;
+                b.Fill(exit);
+                b.Until(() => b.F[0].LiveOrders.Any(o => o.Name == "TCA_AUTO"), "flatten", 11000);
+                b.True(!twin.Live, "exit cancelled first");
+                b.Fill(b.F[0].LiveOrders.Single()); b.Nets("flat, not reversed", 0);
+            }
+        }
+
+        public static void Auto_DoesNotSellTwiceIfExitFillsDuringCancel()
+        {
+            using (Bench b = AutoOrderBench())
+            {
+                b.Enable();
+                b.Place(b.M, OrderAction.Buy, 1);
+                Order exit = b.Place(b.M, OrderAction.Sell, 1, OrderType.Limit, 5010);
+                Order twin = b.F[0].LiveOrders.Single();
+                b.F[0].IgnoreCancels = true;
+                b.Fill(exit);
+                b.Until(() => b.F[0].Cancels > 0, "cancel", 11000);
+                b.Market.Post(() => { twin.Filled = 1; b.F[0].Raise(twin, OrderState.Filled); Thread.Sleep(500); FakeMarket.SetPosition(b.F[0], b.Es, 0); });
+                Thread.Sleep(1500); b.Nets("flat, not reversed", 0);
+                b.True(b.F[0].AllOrders.All(o => o.Name != "TCA_AUTO"), "no second sell");
             }
         }
 
