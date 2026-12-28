@@ -120,9 +120,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             // Order Mode: preview of leftover state (re-link / adopt / orphans). Decisions are carried out by the worker.
             bool adoptFresh = false;
             bool cancelOrphans = false;
+            HashSet<Order> previewed = null;
             if (orderMode)
             {
-                AdoptionPlan ap = BuildAdoptionPlan(false);
+                AdoptionPlan ap = BuildAdoptionPlan(false, null);
+                previewed = ap.Seen;
                 string relinkLine = ap.RelinkedMasters > 0
                     ? ap.RelinkedOrders + " tagged follower order(s) will be re-linked to " + ap.RelinkedMasters + " working master order(s).\n\n"
                     : string.Empty;
@@ -173,17 +175,18 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             UpdateStatusAsync();
 
             bool mismatch = plan.Count > 0;
-            Enqueue(() => RunEnable(gen, mismatch, adoptFresh, cancelOrphans));
+            Enqueue(() => RunEnable(gen, mismatch, adoptFresh, cancelOrphans, previewed));
             return true;
         }
 
         // Worker thread. Snapshot and enable are serialized with fill processing.
         // Order Mode also re-links / adopts / ignores master orders and handles orphan follower orders (BuildAdoptionPlan).
-        private void RunEnable(int gen, bool mismatch, bool adoptFresh, bool cancelOrphans)
+        private void RunEnable(int gen, bool mismatch, bool adoptFresh, bool cancelOrphans, HashSet<Order> previewed)
         {
             bool orderMode = CopyMode == ModeOrder;
-            AdoptionPlan ap = orderMode ? BuildAdoptionPlan(adoptFresh) : null;   // NinjaTrader reads, outside syncLock
+            AdoptionPlan ap = orderMode ? BuildAdoptionPlan(adoptFresh, previewed) : null;   // NinjaTrader reads, outside syncLock
             MasterSnapshot snap = ReadMasterSnapshot();
+            mismatch = mismatch || BuildSyncPlan().Count > 0;     // the Master may have filled since the preview
             bool enabled = false;
 
             lock (syncLock)

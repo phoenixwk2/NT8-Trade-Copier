@@ -202,6 +202,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private class AdoptionPlan
         {
             public List<AdoptItem> Adopt = new List<AdoptItem>();
+            public HashSet<Order> Seen = new HashSet<Order>();      // every working master order, for comparing preview and worker
+            public int Appeared;                                     // placed after the preview
             public List<Order> Ignore = new List<Order>();
             public List<Order> Fresh = new List<Order>();           // working master orders with no follower orders and no history
             public List<LeftoverOrder> Orphans = new List<LeftoverOrder>();

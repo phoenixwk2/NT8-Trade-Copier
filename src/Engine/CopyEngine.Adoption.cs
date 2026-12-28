@@ -127,8 +127,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         // Decides what to do with every working master order and every leftover tagged follower order:
         //   - master order with matching follower orders: RE-LINK it
         //   - any other working master order ("fresh"): adopt if adoptFresh, else ignore
+        //   - placed after the preview, so nobody was asked: adopt, like any order placed while copying is on
         //   - tagged follower orders matching no working master order: ORPHANS
-        private AdoptionPlan BuildAdoptionPlan(bool adoptFresh)
+        private AdoptionPlan BuildAdoptionPlan(bool adoptFresh, HashSet<Order> previewed)
         {
             AdoptionPlan p = new AdoptionPlan();
             List<Order> masters = ReadMasterWorkingOrders();
@@ -137,6 +138,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             foreach (Order m in masters)
             {
+                p.Seen.Add(m);
                 string tag = BuildOrderNameFromId(m.OrderId);
                 string instName = m.Instrument.FullName;
                 Dictionary<string, Order> relink = new Dictionary<string, Order>();
@@ -166,7 +168,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 else
                 {
                     p.Fresh.Add(m);
-                    if (adoptFresh)
+                    bool appeared = previewed != null && !previewed.Contains(m);
+                    if (appeared) p.Appeared++;
+                    if (adoptFresh || appeared)
                     {
                         item.RelinkMode = false;
                         p.Adopt.Add(item);
@@ -212,6 +216,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         {
             if (ap.Ignore.Count > 0)
                 Log("NOTE: " + ap.Ignore.Count + " working master order(s) are NOT mirrored (not adopted)");
+
+            if (ap.Appeared > 0)
+                Log("NOTE: " + ap.Appeared + " master order(s) placed while copying was being turned on - mirroring them");
 
             if (ap.Orphans.Count > 0)
             {
