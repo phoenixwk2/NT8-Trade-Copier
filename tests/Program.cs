@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
@@ -16,10 +17,11 @@ namespace TradeCopier.Tests
         {
             ThreadPool.SetMinThreads(32, 32);
             List<MethodInfo> tests = typeof(EngineTests).GetMethods(BindingFlags.Public | BindingFlags.Static)
-                .Where(m => m.DeclaringType == typeof(EngineTests) && (args.Length == 0 || m.Name.Contains(args[0]))).ToList();
+                .Where(m => m.DeclaringType == typeof(EngineTests) && (args.Length == 0 || m.Name.Contains(args[0])))
+                .OrderByDescending(m => m.Name.StartsWith("Auto_")).ToList();       // the slow ones first
             int failed = 0;
             Stopwatch w = Stopwatch.StartNew();
-            Parallel.ForEach(tests, new ParallelOptions { MaxDegreeOfParallelism = 8 }, m =>
+            Parallel.ForEach(Partitioner.Create(tests, EnumerablePartitionerOptions.NoBuffering), new ParallelOptions { MaxDegreeOfParallelism = 12 }, m =>
             {
                 try { m.Invoke(null, null); Console.WriteLine("ok   " + m.Name); }
                 catch (Exception e)

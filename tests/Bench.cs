@@ -26,6 +26,7 @@ namespace TradeCopier.Tests
 
         // Prompts: answers by caption fragment, default Yes
         public readonly Dictionary<string, PromptAnswer> Answers = new Dictionary<string, PromptAnswer>();
+        public Action OnPrompt;     // runs once, while the next prompt is open
         public readonly List<string> Prompts = new List<string>();
         public readonly List<string> Warnings = new List<string>();
         public readonly List<string> Infos = new List<string>();
@@ -145,6 +146,9 @@ namespace TradeCopier.Tests
         {
             True(!Monitor.IsEntered(typeof(CopyEngine).GetField("syncLock", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(Engine)), "prompt with lock held");
             Prompts.Add(caption + ": " + text);
+            Action during = OnPrompt;
+            OnPrompt = null;
+            if (during != null) during();
             foreach (KeyValuePair<string, PromptAnswer> kv in Answers) if (caption.Contains(kv.Key)) return kv.Value;
             return PromptAnswer.Yes;
         }

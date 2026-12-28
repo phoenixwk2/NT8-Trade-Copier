@@ -56,6 +56,23 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Exec_RepeatedExecutionEventCopiedOnce()
+        {
+            foreach (CopyGroupMode mode in new[] { CopyGroupMode.Execution, CopyGroupMode.Order })
+                using (Bench b = new Bench(1))
+                {
+                    b.Settings.Mode = mode;
+                    b.Enable();
+                    b.Place(b.M, OrderAction.Buy, 1);
+                    b.Market.Post(() => b.M.Raise(b.M.Executions.Single())); b.Settle();
+                    b.Nets(mode + ": repeated event", 1);
+                    // A wrong Master count would make this sell an ENTRY and leave the next one an exit
+                    b.Place(b.M, OrderAction.Sell, 1); b.Nets(mode + ": flat", 0);
+                    b.Place(b.M, OrderAction.SellShort, 1); b.Nets(mode + ": short", -1);
+                    b.True(!b.Log.Contains("Long 2"), "Master counted twice");
+                }
+        }
+
         public static void Exec_AllInstrumentsCopied()
         {
             using (Bench b = new Bench(1))
@@ -589,6 +606,29 @@ namespace TradeCopier.Tests
                 b.Enable(); b.Place(b.M, OrderAction.Buy, 1);
                 b.SetPosition(b.F[0], 4); b.Reset(); b.Nets("synced", 1);
                 b.Place(b.M, OrderAction.Buy, 1); b.Nets("still copying", 2);
+            }
+        }
+
+        public static void Reset_AbortsIfTwinAppearsWhilePromptIsOpen()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.SetPosition(b.F[0], 1);
+                b.OnPrompt = () => b.Place(b.M, OrderAction.Buy, 1, OrderType.Limit, 4990);
+                b.Reset();
+                b.Nets("not flattened under a working twin", 1); b.True(b.OutOfSync && b.Log.Contains("RESET aborted"), "aborted and flagged");
+            }
+        }
+
+        public static void MasterDisconnect_DuringEnablePromptIsFlagged()
+        {
+            using (Bench b = new Bench(1))
+            {
+                b.SetPosition(b.F[0], 1);
+                b.OnPrompt = () => b.M.Connection.Set(ConnectionStatus.Disconnected);
+                b.Enable();
+                b.True(b.Log.Contains("disconnected - copying"), "warned");
             }
         }
 
