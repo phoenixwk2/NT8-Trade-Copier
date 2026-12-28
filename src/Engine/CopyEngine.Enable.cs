@@ -1,0 +1,323 @@
+using System;
+using System.Collections.Generic;
+using System.Threading;
+using NinjaTrader.Cbi;
+
+namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
+{
+    // Turning copying on and off, and the Master snapshot taken when it is turned on.
+    public sealed partial class CopyEngine
+    {
+        // Turns copying on or off. Call from the thread that shows the prompts; it blocks while they are open.
+        public void ToggleCopying(ICopyPrompts prompts)
+        {
+            if (isCopyEnabled || enablePending)
+            {
+                DisableCopying(prompts);
+                return;
+            }
+
+            if (!TryBeginCommand()) return;
+            try { TryEnableCopying(prompts); }
+            finally { EndCommand(); }
+        }
+
+        private void TryEnableCopying(ICopyPrompts prompts)
+        {
+            // A RESET that is still running uses the resolved accounts
+            if (IsResetRunning)
+            {
+                Warn(prompts, "RESET is still running. Wait for it to finish, then try again.");
+                return;
+            }
+
+            string invalid = settings.Validate();
+            if (invalid != null) { Warn(prompts, invalid); return; }
+
+            bool orderMode = CopyMode == ModeOrder;
+
+            if (orderMode && UseQuantityMultiplier
+                && Math.Abs(QuantityMultiplier - Math.Round(QuantityMultiplier)) > 1e-9)
+            {
+                Warn(prompts, "Order Mode requires a WHOLE-NUMBER Quantity Multiplier (for example 1, 2 or 3). Current value: "
+                     + QuantityMultiplier.ToString("0.##") + ".\n\nChange it in the group's settings, or switch to Execution Mode.");
+                return;
+            }
+
+            ResolvedAccounts found = ResolveAccounts();
+            if (found.Missing.Count > 0)
+            {
+                Warn(prompts, "These saved accounts could not be found: " + string.Join(", ", found.Missing)
+                     + ".\n\nConnect them, or remove them from the group, then try again.");
+                return;
+            }
+            if (found.Master == null) { Warn(prompts, "No master account configured."); return; }
+            if (found.Followers.Count == 0) { Warn(prompts, "No valid follower accounts configured."); return; }
+            if (found.Master.Connection == null || found.Master.Connection.Status != ConnectionStatus.Connected)
+            {
+                Warn(prompts, "Master account '" + found.Master.Name + "' is not connected.");
+                return;
+            }
+
+            string v5Account = FindAccountWithV5Orders(found);
+            if (v5Account != null)
+            {
+                Warn(prompts, "Account '" + v5Account + "' has working orders from the Simple Trade Copier V5 indicator.\n\n"
+                     + "Turn V5 off and cancel its orders first. Never run both copiers on the same accounts.");
+                return;
+            }
+
+            string conflict;
+            if (!TryClaimAccounts(found, false, out conflict))
+            {
+                Warn(prompts, "Account '" + conflict + "' is already in use by another active Copy Group.\n\n"
+                     + "Turn that group off first. Running two copiers on the same accounts duplicates orders.");
+                return;
+            }
+
+            if (HasWorkingCopierOrders())
+            {
+                ReleaseClaims();
+                Warn(prompts, "Copier orders from a previous session are still working. Wait for them to finish, then try again.");
+                return;
+            }
+
+            CommitAccounts(found);
+
+            List<SyncItem> plan = BuildSyncPlan();
+            if (plan.Count > 0)
+            {
+                string acNote = !AutoCorrect
+                    ? "Auto-Correct is OFF."
+                    : "Auto-Correct is ON: it fixes stray, oversized and wrong-side positions, and "
+                      + (AutoCorrectMissedEntries ? "corrects missed entries at market." : "only flags missed entries (Correct Missed Entries is OFF).");
+                string msg = "These followers don't match the master:\n\n" + FormatPlan(plan)
+                             + (orderMode
+                                ? "\nIn Order Mode copying itself does not bring followers into line. " + acNote
+                                  + " Exit orders are held until the follower holds a position.\n\n"
+                                  + "Recommended: click No, then use RESET to sync now.\n\nEnable copying anyway?"
+                                : "\nIf you enable anyway, they will be brought into line by market orders on the NEXT master fill. " + acNote + "\n\n"
+                                  + "Recommended: click No, then use RESET to sync now.\n\nEnable copying anyway?");
+                if (!prompts.Confirm(msg, "Trade Copier - Followers Out Of Sync"))
+                {
+                    Log("Enable cancelled at the out-of-sync prompt");
+                    ReleaseClaims();
+                    return;
+                }
+            }
+
+            // Order Mode: preview of leftover state (re-link / adopt / orphans). Decisions are carried out by the worker.
+            bool adoptFresh = false;
+            bool cancelOrphans = false;
+            if (orderMode)
+            {
+                AdoptionPlan ap = BuildAdoptionPlan(false);
+                string relinkLine = ap.RelinkedMasters > 0
+                    ? ap.RelinkedOrders + " tagged follower order(s) will be re-linked to " + ap.RelinkedMasters + " working master order(s).\n\n"
+                    : string.Empty;
+                bool prompted = false;
+
+                if (ap.Fresh.Count > 0)
+                {
+                    List<string> freshLines = new List<string>();
+                    foreach (Order fo in ap.Fresh)
+                        freshLines.Add("  " + DescribeOrder(fo));
+
+                    adoptFresh = prompts.Confirm(relinkLine + ap.Fresh.Count + " master order(s) are already working:\n\n" + FormatLines(freshLines)
+                        + "\nAdopt them now?\n\nYES = mirror them to followers (exit orders are held until a follower holds a position)"
+                        + "\nNO = ignore them (they will not be mirrored)",
+                        "Trade Copier - Master Orders Already Working");
+                    Log("Enable: adopt " + ap.Fresh.Count + " working master order(s) = " + (adoptFresh ? "YES" : "NO"));
+                    relinkLine = string.Empty;
+                    prompted = true;
+                }
+
+                if (ap.Orphans.Count > 0)
+                {
+                    List<string> orphanLines = new List<string>();
+                    foreach (LeftoverOrder lo in ap.Orphans)
+                        orphanLines.Add("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
+
+                    cancelOrphans = prompts.Confirm(relinkLine + ap.Orphans.Count + " follower order(s) tagged by Trade Copier match no working master order:\n\n"
+                        + FormatLines(orphanLines) + "\nThey will not be managed.\n\nYES = cancel them now"
+                        + "\nNO = leave them working (flagged OUT OF SYNC)",
+                        "Trade Copier - Orphan Follower Orders");
+                    Log("Enable: cancel " + ap.Orphans.Count + " orphan follower order(s) = " + (cancelOrphans ? "YES" : "NO"));
+                    relinkLine = string.Empty;
+                    prompted = true;
+                }
+
+                if (!prompted && relinkLine.Length > 0)
+                    prompts.Inform(relinkLine.Trim());
+            }
+
+            int gen;
+            lock (syncLock)
+            {
+                copyGeneration++;
+                gen = copyGeneration;
+                enablePending = true;
+            }
+
+            UpdateStatusAsync();
+
+            bool mismatch = plan.Count > 0;
+            Enqueue(() => RunEnable(gen, mismatch, adoptFresh, cancelOrphans));
+        }
+
+        // Worker thread. Snapshot and enable are serialized with fill processing.
+        // Order Mode also re-links / adopts / ignores master orders and handles orphan follower orders (BuildAdoptionPlan).
+        private void RunEnable(int gen, bool mismatch, bool adoptFresh, bool cancelOrphans)
+        {
+            bool orderMode = CopyMode == ModeOrder;
+            AdoptionPlan ap = orderMode ? BuildAdoptionPlan(adoptFresh) : null;   // NinjaTrader reads, outside syncLock
+            MasterSnapshot snap = ReadMasterSnapshot();
+            bool enabled = false;
+
+            lock (syncLock)
+            {
+                if (gen == copyGeneration && !terminated)
+                {
+                    ApplyMasterSnapshot(snap);
+                    commanded.Clear();
+                    groups.Clear();
+                    twinByOrder.Clear();
+                    ignoredMasterOrders.Clear();
+                    if (ap != null)
+                    {
+                        foreach (Order o in ap.Ignore)
+                            ignoredMasterOrders.Add(o);
+                    }
+                    outOfSync = !snap.Stable;
+                    outOfSyncPos = mismatch;
+                    isCopyEnabled = true;
+                    enablePending = false;
+                    enabled = true;
+                }
+            }
+
+            if (enabled)
+                Log("Copying ENABLED (" + ModeName() + " mode)"
+                    + (mismatch ? " (followers out of sync)" : ""));
+
+            if (enabled)
+                StartAutoCorrect();
+
+            if (enabled && ap != null)
+                ApplyAdoptionPlan(ap, cancelOrphans);
+
+            if (enabled)
+                RecheckMasterConnection();
+
+            UpdateStatusAsync();
+        }
+
+        private void DisableCopying(ICopyPrompts prompts)
+        {
+            bool orderMode = CopyMode == ModeOrder;
+            int live = 0;
+            int held = 0;
+            HashSet<string> accts = new HashSet<string>();
+
+            lock (syncLock)
+            {
+                copyGeneration++;      // cancels any pending enable
+                isCopyEnabled = false;
+                enablePending = false;
+
+                if (orderMode)
+                {
+                    CountTwinsLocked(out live, out held, accts);
+                    groups.Clear();
+                    twinByOrder.Clear();
+                    ignoredMasterOrders.Clear();
+                }
+            }
+            StopAutoCorrect();
+            ReleaseClaims();
+            Log("Copying DISABLED");
+            UpdateStatusAsync();
+
+            if (orderMode && (live > 0 || held > 0))
+            {
+                string msg = "Copying is OFF.\n\n";
+                if (live > 0)
+                    msg += live + " follower working order(s) on " + accts.Count
+                           + " account(s) are still ACTIVE and no longer managed. Cancel them in the Orders tab if you don't want them.\n";
+                if (held > 0)
+                    msg += held + " held exit order(s) were discarded.\n";
+                Warn(prompts, msg);
+            }
+        }
+
+        // Worker thread, no locks held. Reads master positions bracketed by two reads of the
+        // execution list; retries if the master filled mid-read so positions and marked
+        // executions describe the same moment.
+        private MasterSnapshot ReadMasterSnapshot()
+        {
+            MasterSnapshot snap = null;
+
+            for (int attempt = 0; attempt < SnapshotRetries; attempt++)
+            {
+                HashSet<string> before = ReadMasterExecutionIds();
+                snap = ReadMasterPositions();
+                HashSet<string> after = ReadMasterExecutionIds();
+                snap.ExecutionIds = after;
+
+                if (before.SetEquals(after))
+                {
+                    snap.Stable = true;
+                    return snap;
+                }
+                Thread.Sleep(SnapshotRetryDelayMs);
+            }
+
+            Log("WARNING: Master kept filling during snapshot - verify followers and RESET when the master is idle");
+            snap.Stable = false;
+            return snap;
+        }
+
+        private MasterSnapshot ReadMasterPositions()
+        {
+            MasterSnapshot snap = new MasterSnapshot();
+            lock (masterAccount.Positions)
+            {
+                foreach (Position p in masterAccount.Positions)
+                {
+                    if (p.MarketPosition != MarketPosition.Flat)
+                    {
+                        snap.Net[p.Instrument.FullName] = SignedQty(p);
+                        snap.Instruments[p.Instrument.FullName] = p.Instrument;
+                    }
+                }
+            }
+            return snap;
+        }
+
+        private HashSet<string> ReadMasterExecutionIds()
+        {
+            HashSet<string> ids = new HashSet<string>();
+            lock (masterAccount.Executions)
+            {
+                foreach (Execution ex in masterAccount.Executions)
+                {
+                    if (!string.IsNullOrEmpty(ex.ExecutionId))
+                        ids.Add(ex.ExecutionId);
+                }
+            }
+            return ids;
+        }
+
+        // Inside syncLock. Pure bookkeeping.
+        private void ApplyMasterSnapshot(MasterSnapshot snap)
+        {
+            masterNet.Clear();
+            foreach (KeyValuePair<string, int> kv in snap.Net)
+                masterNet[kv.Key] = kv.Value;
+
+            DateTime now = DateTime.Now;
+            foreach (string id in snap.ExecutionIds)
+                processedExecutions[id] = now;
+        }
+    }
+}

@@ -1,0 +1,328 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text;
+using System.Threading;
+using NinjaTrader.Cbi;
+
+namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
+{
+    // Order Mode: working orders found at enable (re-link, adopt, Orphans) and verified cancels.
+    public sealed partial class CopyEngine
+    {
+        // Inside syncLock. Live = a real order on the follower; held = exit waiting for a position.
+        private void CountTwinsLocked(out int live, out int held, HashSet<string> accounts)
+        {
+            live = 0;
+            held = 0;
+            foreach (MirrorGroup g in groups.Values)
+            {
+                foreach (MirrorTwin tw in g.Twins.Values)
+                {
+                    if (tw.Done || tw.Failed) continue;
+                    if (tw.Order != null)
+                    {
+                        live++;
+                        if (accounts != null) accounts.Add(tw.Account.Name);
+                    }
+                    else
+                    {
+                        held++;
+                    }
+                }
+            }
+        }
+
+        private bool HasActiveTwins()
+        {
+            int live;
+            int held;
+            lock (syncLock)
+            {
+                CountTwinsLocked(out live, out held, null);
+            }
+            return live > 0 || held > 0;
+        }
+
+        // Working master orders (non-terminal, in scope, not our own). Takes the master's Orders lock - not for use under syncLock.
+        private List<Order> ReadMasterWorkingOrders()
+        {
+            List<Order> list = new List<Order>();
+            lock (masterAccount.Orders)
+            {
+                foreach (Order o in masterAccount.Orders)
+                {
+                    OrderState s = o.OrderState;
+                    if (IsTerminal(s) || s == OrderState.Initialized) continue;
+                    if (o.Instrument == null) continue;
+                    string nm = o.Name;
+                    if (nm != null && nm.StartsWith(OrderNamePrefix, StringComparison.Ordinal)) continue;
+                    list.Add(o);
+                }
+            }
+            return list;
+        }
+
+        // Tagged (TCA_O_...) follower orders still working that no twin currently manages. Not for use under syncLock.
+        private List<LeftoverOrder> ReadLeftoverTaggedOrders()
+        {
+            List<LeftoverOrder> list = new List<LeftoverOrder>();
+            string tag = OrderNamePrefix + TwinNameTag;
+            foreach (Account f in followerAccounts)
+            {
+                List<Order> found = new List<Order>();
+                lock (f.Orders)
+                {
+                    foreach (Order o in f.Orders)
+                    {
+                        string nm = o.Name;
+                        if (nm == null || !nm.StartsWith(tag, StringComparison.Ordinal)) continue;
+                        OrderState s = o.OrderState;
+                        if (IsTerminal(s) || s == OrderState.Initialized) continue;
+                        found.Add(o);
+                    }
+                }
+
+                foreach (Order o in found)
+                {
+                    bool managed;
+                    lock (syncLock)
+                    {
+                        managed = twinByOrder.ContainsKey(o);
+                    }
+                    if (managed) continue;
+
+                    LeftoverOrder lo = new LeftoverOrder();
+                    lo.Account = f;
+                    lo.Order = o;
+                    list.Add(lo);
+                }
+            }
+            return list;
+        }
+
+        private static string DescribeOrder(Order o)
+        {
+            string inst = o.Instrument != null ? o.Instrument.FullName : "?";
+            return o.OrderAction + " " + o.Quantity + " " + inst + " " + TypeLabel(o.OrderType)
+                   + PriceLabel(o.OrderType, o.LimitPrice, o.StopPrice);
+        }
+
+        private string FormatLines(List<string> lines)
+        {
+            StringBuilder sb = new StringBuilder();
+            int shown = 0;
+            foreach (string l in lines)
+            {
+                if (shown++ >= MaxPlanLinesShown)
+                {
+                    sb.AppendLine("  ...and " + (lines.Count - MaxPlanLinesShown) + " more");
+                    break;
+                }
+                sb.AppendLine(l);
+            }
+            return sb.ToString();
+        }
+
+        // Decides what to do with every working master order and every leftover tagged follower order:
+        //   - master order with matching follower orders: RE-LINK it
+        //   - any other working master order ("fresh"): adopt if adoptFresh, else ignore
+        //   - tagged follower orders matching no working master order: ORPHANS
+        private AdoptionPlan BuildAdoptionPlan(bool adoptFresh)
+        {
+            AdoptionPlan p = new AdoptionPlan();
+            List<Order> masters = ReadMasterWorkingOrders();
+            List<LeftoverOrder> leftovers = ReadLeftoverTaggedOrders();
+            HashSet<LeftoverOrder> used = new HashSet<LeftoverOrder>();
+
+            foreach (Order m in masters)
+            {
+                string tag = BuildOrderNameFromId(m.OrderId);
+                string instName = m.Instrument.FullName;
+                Dictionary<string, Order> relink = new Dictionary<string, Order>();
+
+                foreach (LeftoverOrder lo in leftovers)
+                {
+                    if (used.Contains(lo)) continue;
+                    Order fo = lo.Order;
+                    if (fo.Name != tag) continue;
+                    if (fo.Instrument == null || fo.Instrument.FullName != instName) continue;
+                    if (relink.ContainsKey(lo.Account.Name)) continue;
+                    relink[lo.Account.Name] = fo;
+                    used.Add(lo);
+                }
+
+                AdoptItem item = new AdoptItem();
+                item.Master = m;
+                item.Relink = relink;
+
+                if (relink.Count > 0)
+                {
+                    item.RelinkMode = true;
+                    p.Adopt.Add(item);
+                    p.RelinkedOrders += relink.Count;
+                    p.RelinkedMasters++;
+                }
+                else
+                {
+                    p.Fresh.Add(m);
+                    if (adoptFresh)
+                    {
+                        item.RelinkMode = false;
+                        p.Adopt.Add(item);
+                    }
+                    else
+                    {
+                        p.Ignore.Add(m);
+                    }
+                }
+            }
+
+            foreach (LeftoverOrder lo in leftovers)
+            {
+                if (!used.Contains(lo))
+                    p.Orphans.Add(lo);
+            }
+
+            return p;
+        }
+
+        // Worker thread. Same fields the order-update handler captures, read from the Order itself.
+        private MasterOrderEvent EventFromOrder(Order o)
+        {
+            MasterOrderEvent ev = new MasterOrderEvent();
+            ev.Order = o;
+            ev.State = o.OrderState;
+            ev.Instrument = o.Instrument;
+            ev.Action = o.OrderAction;
+            ev.Type = o.OrderType;
+            ev.Tif = o.TimeInForce;
+            ev.Quantity = o.Quantity;
+            ev.Filled = o.Filled;
+            ev.LimitPrice = o.LimitPrice;
+            ev.StopPrice = o.StopPrice;
+            ev.AvgFill = o.AverageFillPrice;
+            ev.Oco = o.Oco;
+            ev.OrderId = o.OrderId;
+            return ev;
+        }
+
+        // Worker thread, right after copying is enabled (inside RunEnable). Orphans, re-links, adoptions.
+        private void ApplyAdoptionPlan(AdoptionPlan ap, bool cancelOrphans)
+        {
+            if (ap.Ignore.Count > 0)
+                Log("NOTE: " + ap.Ignore.Count + " working master order(s) are NOT mirrored (not adopted)");
+
+            if (ap.Orphans.Count > 0)
+            {
+                if (cancelOrphans)
+                {
+                    CancelOrphans(ap.Orphans, "ORPHAN");
+                }
+                else
+                {
+                    outOfSync = true;
+                    Log("WARNING: " + ap.Orphans.Count + " tagged follower order(s) match no working master order and are NOT managed:");
+                    foreach (LeftoverOrder lo in ap.Orphans)
+                        Log("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
+                }
+            }
+
+            if (ap.RelinkedMasters > 0)
+                Log("RE-LINK: " + ap.RelinkedOrders + " follower order(s) re-linked to " + ap.RelinkedMasters + " working master order(s)");
+
+            foreach (AdoptItem item in ap.Adopt)
+                CreateGroup(EventFromOrder(item.Master), item.Relink, item.RelinkMode);
+
+            ReconcileAll();
+            UpdateStatusAsync();
+        }
+
+        // Worker thread, no locks held. Cancels each account's orders in ONE request, verifies they really
+        // reach a terminal state (retrying once) and returns true only if all did. 'label' prefixes the log lines.
+        private bool CancelOrphans(List<LeftoverOrder> orphans, string label)
+        {
+            for (int attempt = 1; attempt <= 2; attempt++)
+            {
+                Dictionary<Account, List<Order>> byAccount = new Dictionary<Account, List<Order>>();
+                foreach (LeftoverOrder lo in orphans)
+                {
+                    if (IsTerminal(lo.Order.OrderState)) continue;
+                    List<Order> list;
+                    if (!byAccount.TryGetValue(lo.Account, out list))
+                    {
+                        list = new List<Order>();
+                        byAccount[lo.Account] = list;
+                    }
+                    list.Add(lo.Order);
+                }
+                if (byAccount.Count == 0) break;
+
+                if (attempt == 2)
+                    Log("NOTE: " + label + " cancel not confirmed yet - retrying");
+
+                foreach (KeyValuePair<Account, List<Order>> kv in byAccount)
+                {
+                    try
+                    {
+                        kv.Key.Cancel(kv.Value.ToArray());
+                    }
+                    catch (Exception exc)
+                    {
+                        outOfSync = true;
+                        Log("ERROR " + kv.Key.Name + ": could not cancel order(s): " + exc.Message);
+                    }
+                }
+
+                DateTime until = DateTime.UtcNow.AddSeconds(3);
+                while (DateTime.UtcNow < until)
+                {
+                    bool pending = false;
+                    foreach (LeftoverOrder lo in orphans)
+                    {
+                        if (!IsTerminal(lo.Order.OrderState)) { pending = true; break; }
+                    }
+                    if (!pending) break;
+                    Thread.Sleep(100);
+                }
+            }
+
+            bool allDone = true;
+            foreach (LeftoverOrder lo in orphans)
+            {
+                OrderState st = lo.Order.OrderState;
+                if (st == OrderState.Cancelled)
+                    Log(label + " cancelled on " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
+                else if (IsTerminal(st))
+                    Log(label + ": already " + st + " on " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
+                else
+                {
+                    allDone = false;
+                    outOfSync = true;
+                    Log("WARNING: " + label + " cancel NOT confirmed on " + lo.Account.Name + " (state " + st + "): "
+                        + DescribeOrder(lo.Order) + " - cancel it in the Orders tab");
+                }
+            }
+            return allDone;
+        }
+
+        // Called from Dispose while Order Mode copying was ON
+        private void LogOrderModeShutdownWarning()
+        {
+            int live;
+            int held;
+            HashSet<string> accts = new HashSet<string>();
+            lock (syncLock)
+            {
+                CountTwinsLocked(out live, out held, accts);
+            }
+
+            if (live > 0)
+                Log("WARNING: copier stopped. " + live + " follower working order(s) on " + accts.Count
+                    + " account(s) remain ACTIVE and are UNMANAGED - check the Orders tab and cancel them if not wanted. "
+                    + "Enabling copying again offers to re-link them.");
+            if (held > 0)
+                Log("NOTE: " + held + " held exit order(s) were discarded.");
+        }
+    }
+}
