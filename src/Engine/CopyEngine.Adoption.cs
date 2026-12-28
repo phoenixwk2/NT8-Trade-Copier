@@ -211,8 +211,62 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return ev;
         }
 
+        // Worker thread, no locks held. For each working master entry that has already filled in part: how much of that
+        // part each follower still lacks (master order -> follower name -> quantity). A follower's total shortfall is
+        // shared out once over all entries on that side, so two entries never make up the same contracts.
+        private Dictionary<Order, Dictionary<string, int>> PlanShortfalls(AdoptionPlan ap, MasterSnapshot snap)
+        {
+            Dictionary<Order, Dictionary<string, int>> result = new Dictionary<Order, Dictionary<string, int>>();
+            foreach (AdoptItem item in ap.Adopt)
+                result[item.Master] = new Dictionary<string, int>();
+
+            foreach (IGrouping<string, AdoptItem> side in ap.Adopt.GroupBy(i => i.Master.Instrument.FullName + "|" + DirOf(i.Master.OrderAction)))
+            {
+                Instrument inst = side.First().Master.Instrument;
+                int dir = DirOf(side.First().Master.OrderAction);
+                int net;
+                snap.Net.TryGetValue(inst.FullName, out net);
+                if (net * dir <= 0) continue;       // exits, or nothing filled
+
+                foreach (Account f in followerAccounts)
+                {
+                    int lacking = ScaleOrderQty(Math.Abs(net)) - GetSignedPosition(f, inst) * dir;
+                    foreach (AdoptItem item in side)
+                    {
+                        Order own;
+                        if (item.Relink.TryGetValue(f.Name, out own)) lacking += own.Filled;    // counted in that order's quantity
+                    }
+
+                    // First what each re-linked order's present size already allows for, so it is not changed needlessly
+                    foreach (bool keepSize in new[] { true, false })
+                    {
+                        foreach (AdoptItem item in side)
+                        {
+                            int filled;
+                            if (!snap.OrderFills.TryGetValue(item.Master, out filled)) continue;
+
+                            Order own;
+                            item.Relink.TryGetValue(f.Name, out own);
+                            if (own == null && (keepSize || item.RelinkMode)) continue;
+
+                            int most = ScaleOrderQty(filled);
+                            if (keepSize)
+                                most -= Math.Max(0, ScaleOrderQty(item.Master.Quantity) - own.Quantity);
+
+                            int sofar;
+                            result[item.Master].TryGetValue(f.Name, out sofar);
+                            int add = Math.Max(0, Math.Min(lacking, most - sofar));
+                            result[item.Master][f.Name] = sofar + add;
+                            lacking -= add;
+                        }
+                    }
+                }
+            }
+            return result;
+        }
+
         // Worker thread, right after copying is enabled (inside RunEnable). Orphans, re-links, adoptions.
-        private void ApplyAdoptionPlan(AdoptionPlan ap, bool cancelOrphans)
+        private void ApplyAdoptionPlan(AdoptionPlan ap, MasterSnapshot snap, bool cancelOrphans)
         {
             if (ap.Ignore.Count > 0)
                 Log("NOTE: " + ap.Ignore.Count + " working master order(s) are NOT mirrored (not adopted)");
@@ -238,9 +292,15 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (ap.RelinkedMasters > 0)
                 Log("RE-LINK: " + ap.RelinkedOrders + " follower order(s) re-linked to " + ap.RelinkedMasters + " working master order(s)");
 
+            Dictionary<Order, Dictionary<string, int>> shortfalls = PlanShortfalls(ap, snap);
+
             // Re-links first: a new leg of the same bracket must join the OCO id its sibling already carries
             foreach (AdoptItem item in ap.Adopt.OrderByDescending(i => i.RelinkMode))
-                CreateGroup(EventFromOrder(item.Master), item.Relink, item.RelinkMode);
+            {
+                MasterOrderEvent ev = EventFromOrder(item.Master);
+                snap.OrderFills.TryGetValue(item.Master, out ev.FilledAtSnapshot);
+                CreateGroup(ev, item.Relink, item.RelinkMode, shortfalls[item.Master]);
+            }
 
             ReconcileAll();
             UpdateStatusAsync();

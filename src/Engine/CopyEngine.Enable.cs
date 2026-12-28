@@ -221,7 +221,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 StartAutoCorrect();
 
             if (enabled && ap != null)
-                ApplyAdoptionPlan(ap, cancelOrphans);
+                ApplyAdoptionPlan(ap, snap, cancelOrphans);
 
             if (enabled)
                 RecheckMasterConnection();
@@ -297,6 +297,16 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private MasterSnapshot ReadMasterPositions()
         {
             MasterSnapshot snap = new MasterSnapshot();
+            if (CopyMode == ModeOrder)
+            {
+                lock (masterAccount.Orders)
+                {
+                    foreach (Order o in masterAccount.Orders)
+                    {
+                        if (o.Filled > 0) snap.OrderFills[o] = o.Filled;
+                    }
+                }
+            }
             lock (masterAccount.Positions)
             {
                 foreach (Position p in masterAccount.Positions)

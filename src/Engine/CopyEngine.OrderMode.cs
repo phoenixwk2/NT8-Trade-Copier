@@ -17,6 +17,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return Math.Max(1, q * Math.Max(1, mult));
         }
 
+        private static int DirOf(OrderAction a)
+        {
+            return a == OrderAction.Buy || a == OrderAction.BuyToCover ? 1 : -1;
+        }
+
         private static string ShortId(string id)
         {
             if (string.IsNullOrEmpty(id)) return "?";
@@ -165,7 +170,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             {
                 if (ev.State == OrderState.Submitted || ev.State == OrderState.Accepted
                     || ev.State == OrderState.Working || ev.State == OrderState.TriggerPending)
-                    CreateGroup(ev, null, false);
+                    CreateGroup(ev, null, false, null);
                 return;
             }
 
@@ -176,9 +181,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         // Worker thread. First sight of a live master order: classify, create the group, create follower twins.
         // relink: follower name -> existing follower order to attach (Enable); relinkMode: the master order was
         // mirrored before, so followers WITHOUT an existing order get no new entry order (it may have filled meanwhile).
-        private void CreateGroup(MasterOrderEvent ev, Dictionary<string, Order> relink, bool relinkMode)
+        // shortfall: see PlanShortfalls (Enable).
+        private void CreateGroup(MasterOrderEvent ev, Dictionary<string, Order> relink, bool relinkMode, Dictionary<string, int> shortfall)
         {
-            int dir = (ev.Action == OrderAction.Buy || ev.Action == OrderAction.BuyToCover) ? 1 : -1;
+            int dir = DirOf(ev.Action);
             int scaled = ScaleOrderQty(ev.Quantity);
             int max = MaxQuantityPerAccount;
 
@@ -256,6 +262,14 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     tw.EntryCap = int.MaxValue;
                     g.Twins[f.Name] = tw;
 
+                    // An entry the Master had part-filled: leave out what this Follower already holds of that part
+                    if (!isExit && ev.FilledAtSnapshot > 0)
+                    {
+                        int lacks = 0;
+                        if (shortfall != null) shortfall.TryGetValue(f.Name, out lacks);
+                        tw.QtyOffset = ScaleOrderQty(ev.FilledAtSnapshot) - lacks;
+                    }
+
                     // Attach an existing follower order (re-link)
                     RelinkInfo li;
                     if (links != null && links.TryGetValue(f.Name, out li))
@@ -281,9 +295,6 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                         {
                             int heldPos = (st.Position * dir > 0) ? Math.Abs(st.Position) : 0;
                             tw.EntryCap = Math.Max(li.Qty, max - heldPos - PendingEntryQty(f, ev.Instrument.FullName, dir));
-                            // Smaller than the Master's part-filled order: probably adopted for the rest only, so keep the difference
-                            if (ev.Filled > 0 && li.Qty < scaled)
-                                tw.QtyOffset = scaled - li.Qty;
                         }
                         Log("  " + f.Name + ": re-linked existing follower order (" + li.Qty + ")");
                         continue;
@@ -322,16 +333,14 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     int held = (st.Position * dir > 0) ? Math.Abs(st.Position) : 0;
                     int room = max - held - PendingEntryQty(f, ev.Instrument.FullName, dir);
 
-                    // Adopting an entry the Master has part-filled: leave out what this Follower already holds of it
-                    int wanted = scaled;
-                    if (relink != null && ev.Filled > 0)
+                    int wanted = scaled - tw.QtyOffset;
+                    if (tw.QtyOffset > 0)
+                        Log("  " + f.Name + ": already holds " + tw.QtyOffset + " of this order - sending " + wanted + " of " + scaled);
+                    if (wanted <= 0)
                     {
-                        int filledPart = ScaleOrderQty(ev.Filled);
-                        int masterHeld = masterPos == 0 ? 0 : ScaleOrderQty(Math.Abs(masterPos));
-                        int missing = Math.Max(0, Math.Min(filledPart, masterHeld - held));
-                        tw.QtyOffset = filledPart - missing;
-                        wanted -= tw.QtyOffset;
-                        Log("  " + f.Name + ": master order already filled " + ev.Filled + " - sending " + wanted + " of " + scaled);
+                        tw.Done = true;     // the Master's order finished meanwhile and this Follower has it all
+                        tw.Filled = true;
+                        continue;
                     }
 
                     int qty = Math.Min(wanted, room);

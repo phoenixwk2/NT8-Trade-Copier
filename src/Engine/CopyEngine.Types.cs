@@ -52,6 +52,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public Dictionary<string, int> Net = new Dictionary<string, int>();
             public Dictionary<string, Instrument> Instruments = new Dictionary<string, Instrument>();
             public HashSet<string> ExecutionIds = new HashSet<string>();
+            public Dictionary<Order, int> OrderFills = new Dictionary<Order, int>();     // Order Mode: filled quantity at the same moment
             public bool Stable;
         }
 
@@ -83,6 +84,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public TimeInForce Tif;
             public int Quantity;
             public int Filled;
+            public int FilledAtSnapshot;    // adopted orders only
             public double LimitPrice;
             public double StopPrice;
             public double AvgFill;
@@ -120,7 +122,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public double SentLimit;
             public double SentStop;
             public int EntryCap;            // max qty this follower may hold for an entry (position cap room)
-            public int QtyOffset;           // adopted entry: part of the Master's order this Follower does not need
+            public int QtyOffset;           // adopted or re-linked entry: part of the Master's order this Follower does not need
             public bool CancelRequested;    // the copier asked for this cancel
             public bool ReHold;             // after our cancel, go back to HELD instead of finishing
             public bool Failed;
