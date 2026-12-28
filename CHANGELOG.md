@@ -20,7 +20,7 @@ that change undone.
 - Tests: `Late_EntryThatWaitedFillsBeforeThePositionShows`.
 - Watch: a position that shows more than a second after the fill would still be missed.
 
-## 0.2.1 - 2026-12-28 - fixes from the code review (not yet run in NinjaTrader)
+## 0.2.1 - 2026-12-28 - fixes from the code review (quick Sim run: see the test checklist)
 
 Found by reviewing 0.2.0 before merging. Each one had a failing test before it was fixed.
 

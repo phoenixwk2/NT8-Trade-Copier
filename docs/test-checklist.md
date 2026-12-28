@@ -96,7 +96,7 @@ Turn it on with interval 3 and settle 1.
 
 **0.2.1.** Installed 2026-12-28. Sim tests **open**, postponed until there is time. Repeat E1, O3, O9, O10, R1, R2, R7, R8 and A1 to A5, and run O13 and R9.
 
-Quick run, 2026-12-28, checked against both logs:
+Quick run, 2026-12-28, checked against both logs. E1 to C06 ran on 0.2.1; O13 was repeated and the rest run on 0.2.2:
 
 | Steps | Result |
 |---|---|
@@ -104,7 +104,12 @@ Quick run, 2026-12-28, checked against both logs:
 | O3, O4 | Passed. Moves were at least 0.7 s apart and accepted in about 0.1 s, so moves that overlap were not tested |
 | O9, O10 | Passed on the second run. The first did not count (the Master's orders were cancelled instead) |
 | C06 Orphans | Passed: copying off, Master limit cancelled, copying on, Orphans cancelled |
-| O13 | **Failed** on the first run (Follower left long, no flag), passed on the second. Fixed in 0.2.2, to be repeated |
-| R1, R2, R7, R8, R9, A1, A5 | **Open.** Not run yet |
+| O13 | **Failed** on the first run (Follower left long, no flag), passed on the second. Fixed in 0.2.2, then passed 3 of 3 |
+| R1, R2, R8 | Passed |
+| R7 | Passed |
+| R9 | Passed |
+| A1, A5 | Passed. The Follower's target was moved well away from the Master's, not one tick |
 
-**0.2.2.** Not installed yet. Sim tests **open**: run O13 and the steps left open above.
+**0.2.2.** Installed 2026-12-28 and quick run complete. **Still open:** O11, O12 and C1 to C3. E2 to E7, O1, O2,
+O5 to O8, R3 to R6 and A2 to A4 were not repeated after 0.2.0. A Master exit filling while copying is being turned on or
+during a RESET (C12), and an Orphan that fills instead of cancelling, are covered only by automated tests.
