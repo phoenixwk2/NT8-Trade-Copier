@@ -478,6 +478,38 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Order_RelinkDoesNotSwapSizesBetweenOrders()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Settings.MaxPositionPerAccount = 50;
+                Order first = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990), second = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4985);
+                b.Fill(first, 2); b.SetPosition(b.F[0], 2);
+                b.Enable();
+                b.Eq("3,5", string.Join(",", b.F[0].LiveOrders.Select(o => o.Quantity)), "adopted sizes");
+                b.Disable(); b.Fill(second, 2); b.Enable(); Thread.Sleep(300); b.Settle();
+                b.Eq(0, b.F[0].Changes, "changes");
+                foreach (Order o in new[] { first, second }.Concat(b.F[0].LiveOrders)) b.Fill(o);
+                b.Nets("same as master", 10);
+            }
+        }
+
+        public static void Order_RelinkSkipsAnOrderTheFollowerNoLongerHas()
+        {
+            using (Bench b = OrderBench(2))
+            {
+                b.Settings.MaxPositionPerAccount = 50;
+                b.Enable();
+                Order first = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990);
+                b.F[1].Cancel(new[] { b.F[1].LiveOrders[0] }); b.Settle();
+                b.Disable();
+                Order second = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4985);
+                b.Fill(first, 2); b.Fill(second, 2); b.SetPosition(b.F[1], 2);
+                b.Enable();
+                b.Eq(5, b.F[1].LiveOrders.Single().Quantity, "the order it does get makes up the shortfall");
+            }
+        }
+
         public static void Order_NonstopFillsWhileAdoptingAreFlagged()
         {
             using (Bench b = OrderBench(1))
@@ -487,7 +519,8 @@ namespace TradeCopier.Tests
                 b.M.FillLagMs = 60;
                 b.OnPrompt = () => { for (int i = 0; i < 70; i++) b.Fill(o, 1, false); b.Until(() => o.Filled > 0, "fill"); };
                 b.Enable();
-                b.True(b.OutOfSync && b.Log.Contains("kept filling"), "flagged");
+                b.True(b.Log.Contains("kept filling"), "logged");
+                b.True((bool)Bench.Private(b.Engine, "outOfSync"), "flagged for good, not only until positions match");
             }
         }
 

@@ -125,7 +125,7 @@ namespace TradeCopier.Tests
             }
         }
 
-        private static object Private(CopyEngine e, string field)
+        public static object Private(CopyEngine e, string field)
         {
             return typeof(CopyEngine).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(e);
         }
