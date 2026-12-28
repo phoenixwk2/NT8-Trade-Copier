@@ -108,7 +108,13 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             foreach (SyncItem item in plan)
             {
                 if (!EndsPosition(item.Current, item.Target)) continue;
-                foreach (LeftoverOrder lo in ReadClosingSideOrders(item.Follower, item.Instrument, item.Current))
+                List<LeftoverOrder> exits = ReadClosingSideOrders(item.Follower, item.Instrument, item.Current);
+                if (IsBlocked(item))
+                {
+                    RemoveOrders(unmanaged, exits);     // the position stays, so its stops must stay too
+                    continue;
+                }
+                foreach (LeftoverOrder lo in exits)
                 {
                     if (!unmanaged.Any(x => x.Order == lo.Order))
                         unmanaged.Add(lo);
@@ -179,6 +185,38 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                                                       && c.Current == n.Current && c.Target == n.Target));
         }
 
+        // No locks held. True if RESET could not send this move now
+        private bool IsBlocked(SyncItem item)
+        {
+            return WhyBlocked(item.Follower, item.Instrument, item.Target - item.Current, IsConnected(item.Follower)) != null;
+        }
+
+        private static void RemoveOrders(List<LeftoverOrder> from, List<LeftoverOrder> orders)
+        {
+            from.RemoveAll(x => orders.Any(o => o.Order == x.Order));
+        }
+
+        // Worker thread. Why RESET must stop if a position it is about to end has an exit order the user was not shown, else
+        // null. Exit orders of a position that cannot be moved are taken off both lists, so they are left working.
+        private string FindNewExitOrder(List<SyncItem> confirmed, List<LeftoverOrder> shown, List<LeftoverOrder> cancelFirst)
+        {
+            foreach (SyncItem item in confirmed)
+            {
+                if (!EndsPosition(item.Current, item.Target)) continue;
+                List<LeftoverOrder> exits = ReadClosingSideOrders(item.Follower, item.Instrument, item.Current);
+                if (IsBlocked(item))
+                {
+                    RemoveOrders(shown, exits);
+                    if (cancelFirst != null) RemoveOrders(cancelFirst, exits);
+                }
+                else if (exits.Any(lo => !shown.Any(x => x.Order == lo.Order)))
+                {
+                    return "a new exit order appeared on " + item.Follower.Name + " after the preview";
+                }
+            }
+            return null;
+        }
+
         // Worker thread
         private void AbortReset(string why)
         {
@@ -211,14 +249,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 AbortReset("positions changed after the preview");
                 return;
             }
-            foreach (SyncItem item in confirmed)
+            string newExit = FindNewExitOrder(confirmed, shown, cancelFirst);
+            if (newExit != null)
             {
-                if (!EndsPosition(item.Current, item.Target)) continue;
-                if (ReadClosingSideOrders(item.Follower, item.Instrument, item.Current).Any(lo => !shown.Any(x => x.Order == lo.Order)))
-                {
-                    AbortReset("a new exit order appeared on " + item.Follower.Name + " after the preview");
-                    return;
-                }
+                AbortReset(newExit);
+                return;
             }
 
             Interlocked.Exchange(ref autoReset, 1);     // RESET starts auto-correct's episode history over
@@ -241,6 +276,15 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     UpdateStatusAsync();
                     return;
                 }
+            }
+
+            // Cancelling can take seconds: a new stop may have appeared, or a blocked follower may have become free to move
+            string cancelledNote = cancelFirst != null && cancelFirst.Count > 0 ? " and exit orders were already CANCELLED" : string.Empty;
+            newExit = FindNewExitOrder(confirmed, shown, cancelFirst);
+            if (newExit != null)
+            {
+                AbortReset(newExit + cancelledNote);
+                return;
             }
 
             // All NinjaTrader reads first, outside syncLock
@@ -272,7 +316,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
             if (!AllConfirmed(needed, confirmed))
             {
-                AbortReset("positions changed after the preview" + (cancelFirst != null ? " and exit orders were already CANCELLED" : string.Empty));
+                AbortReset("positions changed after the preview" + cancelledNote);
                 return;
             }
 

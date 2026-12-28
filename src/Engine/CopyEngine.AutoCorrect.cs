@@ -248,7 +248,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                         kind = "stray position, master flat";
                         correct = true;
                     }
-                    else if (cur != 0 && Math.Sign(cur) != Math.Sign(target))
+                    else if (EndsPosition(cur, target))
                     {
                         kind = "wrong side";
                         correct = true;
@@ -320,6 +320,17 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 // underneath orders that could not be cancelled
                 if (EndsPosition(a.Cur, a.Target))
                 {
+                    // A position that cannot be corrected stays, so its stops must stay too
+                    string blocked = WhyBlocked(a.Follower, a.Instrument, a.Target - a.Cur, IsConnected(a.Follower));
+                    if (blocked != null)
+                    {
+                        Interlocked.Increment(ref ordersFailed);
+                        outOfSync = true;
+                        Log("AUTO-CORRECT: " + blocked + " Its exit orders are left working.");
+                        UpdateStatusAsync();
+                        continue;
+                    }
+
                     List<LeftoverOrder> stale = ReadClosingSideOrders(a.Follower, a.Instrument, a.Cur);
                     stale.AddRange(TakeManagedExits(a.Follower, a.Instrument));
                     if (CopyMode == ModeOrder)
@@ -361,7 +372,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                 FollowerState fs = new FollowerState();
                 fs.Position = nowPos;
-                fs.Connected = a.Follower.Connection != null && a.Follower.Connection.Status == ConnectionStatus.Connected;
+                fs.Connected = IsConnected(a.Follower);
                 Dictionary<Account, FollowerState> one = new Dictionary<Account, FollowerState>();
                 one[a.Follower] = fs;
 

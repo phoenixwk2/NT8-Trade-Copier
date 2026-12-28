@@ -115,6 +115,17 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
         }
 
+        // Why a position order of this size cannot be sent to this follower now, or null if it can
+        private string WhyBlocked(Account f, Instrument inst, int delta, bool connected)
+        {
+            if (Math.Abs(delta) > 2 * MaxQuantityPerAccount)
+                return "BLOCKED " + f.Name + " " + inst.FullName + ": order size " + Math.Abs(delta)
+                    + " exceeds 2 x Max Position. Check positions, then RESET.";
+            if (!connected)
+                return "SKIP " + f.Name + ": not connected (will catch up on next master fill or RESET)";
+            return null;
+        }
+
         // Inside syncLock. Pure bookkeeping: records intent in `commanded` and returns orders to send.
         private List<PendingMove> PlanMoves(Instrument inst, int target, Dictionary<Account, FollowerState> states, string reason, double masterPrice, bool hasMasterPrice)
         {
@@ -136,18 +147,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 int delta = target - current;
                 if (delta == 0) continue;
 
-                if (Math.Abs(delta) > 2 * MaxQuantityPerAccount)
+                string blocked = WhyBlocked(f, inst, delta, st.Connected);
+                if (blocked != null)
                 {
-                    Log("BLOCKED " + f.Name + " " + inst.FullName + ": order size " + Math.Abs(delta)
-                        + " exceeds 2 x Max Position. Check positions, then RESET.");
-                    Interlocked.Increment(ref ordersFailed);
-                    outOfSync = true;
-                    continue;
-                }
-
-                if (!st.Connected)
-                {
-                    Log("SKIP " + f.Name + ": not connected (will catch up on next master fill or RESET)");
+                    Log(blocked);
                     Interlocked.Increment(ref ordersFailed);
                     outOfSync = true;
                     continue;

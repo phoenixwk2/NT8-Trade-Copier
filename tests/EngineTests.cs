@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Linq;
 using System.Threading;
+using System.Threading.Tasks;
 using NinjaTrader.Cbi;
 using NinjaTrader.NinjaScript.AddOns.TradeCopier;
 
@@ -956,6 +957,38 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Reset_AbortsIfAStopAppearsWhileCancelling()
+        {
+            using (Bench b = new Bench(1))
+            {
+                b.SetPosition(b.F[0], 1);
+                Order first = b.Place(b.F[0], OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, name: "Stop1");
+                b.F[0].IgnoreCancels = true;
+                b.Engine = b.NewEngine(b.Settings); b.Engine.Reset(b);
+                b.Until(() => b.F[0].Cancels > 0, "cancel");
+                Order second = b.Place(b.F[0], OrderAction.Sell, 1, OrderType.StopMarket, 0, 4975, name: "Stop2", settle: false);
+                b.Until(() => second.Live, "the second stop");
+                b.Market.Post(() => b.Market.DoCancel(first));
+                b.Until(() => !b.Engine.IsLocked, "RESET to end"); b.Settle();
+                b.Nets("not sold", 1); b.True(second.Live, "new stop kept"); b.True(b.Log.Contains("already CANCELLED"), "says so");
+            }
+        }
+
+        public static void Reset_KeepsStopsOfAFollowerItCannotMove()
+        {
+            foreach (bool tooLarge in new[] { true, false })
+                using (Bench b = new Bench(2))
+                {
+                    b.Settings.MaxPositionPerAccount = 1;
+                    b.SetPosition(b.M, -1); b.SetPosition(b.F[0], tooLarge ? 2 : 1); b.SetPosition(b.F[1], 1);
+                    Order[] stops = b.F.Select(f => b.Place(f, OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, name: "Stop1")).ToArray();
+                    if (!tooLarge) b.F[0].Connection.Set(ConnectionStatus.Disconnected);
+                    b.Engine = b.NewEngine(b.Settings); b.Reset();
+                    b.Nets("only the second one moves", tooLarge ? 2 : 1, -1);
+                    b.True(stops[0].Live && !stops[1].Live, "stop kept where the position stays"); b.True(b.OutOfSync, "flagged");
+                }
+        }
+
         public static void Reset_AbortsIfCancelNotConfirmed()
         {
             using (Bench b = new Bench(1))
@@ -1149,6 +1182,18 @@ namespace TradeCopier.Tests
                 b.Enable(); b.Place(b.M, OrderAction.SellShort, 1); b.SetPosition(b.F[0], 1);
                 Order stop = b.Place(b.F[0], OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, name: "Stop1");
                 b.Until(() => b.F[0].Net(b.Es) == -1, "correction", 11000); b.True(!stop.Live, "old stop cancelled");
+            }
+        }
+
+        public static void Auto_KeepsStopsWhenTheMoveIsTooLarge()
+        {
+            using (Bench b = AutoBench())
+            {
+                b.Settings.MaxPositionPerAccount = 1;
+                b.Enable(); b.Place(b.M, OrderAction.SellShort, 1); b.SetPosition(b.F[0], 2);
+                Order stop = b.Place(b.F[0], OrderAction.Sell, 2, OrderType.StopMarket, 0, 4980, name: "Stop1");
+                b.Until(() => b.Log.Contains("BLOCKED"), "the size check", 11000); b.Settle();
+                b.Nets("not moved", 2); b.True(stop.Live, "stop kept"); b.True(b.OutOfSync, "flagged");
             }
         }
 
