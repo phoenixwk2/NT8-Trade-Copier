@@ -132,6 +132,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             {
                 if (!isCopyEnabled) return;
 
+                if (ev.State == OrderState.Filled && !string.IsNullOrEmpty(ev.Oco))
+                    masterOcoFills[ev.Oco] = DateTime.Now;
+
                 if (ignoredMasterOrders.Contains(ev.Order))
                 {
                     ignored = true;
@@ -362,11 +365,35 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             Log(why + " - Order Mode does not retry; check follower, then RESET/flatten as needed");
         }
 
+        // Worker thread, no locks held. True if this Master exit was cancelled because its OCO sibling filled. The
+        // sibling's own event may still be on its way, so its order is checked too.
+        private bool CancelledBySibling(MirrorGroup g, MasterOrderEvent ev)
+        {
+            if (!g.IsExit || ev.State != OrderState.Cancelled || string.IsNullOrEmpty(g.MasterOco)) return false;
+
+            List<Order> siblings = new List<Order>();
+            lock (syncLock)
+            {
+                if (masterOcoFills.ContainsKey(g.MasterOco)) return true;
+                foreach (KeyValuePair<Order, MirrorGroup> kv in groups)
+                {
+                    if (kv.Value != g && kv.Value.MasterOco == g.MasterOco)
+                        siblings.Add(kv.Key);
+                }
+            }
+            foreach (Order o in siblings)
+            {
+                if (o.OrderState == OrderState.Filled) return true;
+            }
+            return false;
+        }
+
         // Worker thread. Handles a later event for an already-mirrored master order.
         private void UpdateGroup(MirrorGroup g, MasterOrderEvent ev)
         {
             List<TwinAction> cancels = new List<TwinAction>();
             bool dirty = false;
+            bool bySibling = CancelledBySibling(g, ev);
 
             lock (syncLock)
             {
@@ -383,8 +410,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     if (!g.MasterTerminal)
                     {
                         g.MasterTerminal = true;
-                        bool cancelLive = ev.State != OrderState.Filled;
+                        // The Master is out through the other leg. A Follower still in the position needs its bracket:
+                        // cancelling this leg would take the other one with it.
+                        bool cancelLive = ev.State != OrderState.Filled && !bySibling;
                         Log("Master order " + ShortId(g.MasterId) + " " + ev.State
+                            + (bySibling ? " (its OCO sibling filled)" : string.Empty)
                             + (cancelLive ? " -> cancelling follower twins" : " -> follower twins keep working, held exits dropped"));
 
                         foreach (MirrorTwin tw in g.Twins.Values)

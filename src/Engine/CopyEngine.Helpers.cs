@@ -94,6 +94,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             List<string> oldOco = ocoFills.Where(kv => kv.Value < cutoff).Select(kv => kv.Key).ToList();
             foreach (string k in oldOco)
                 ocoFills.Remove(k);
+
+            List<string> oldMasterOco = masterOcoFills.Where(kv => kv.Value < cutoff).Select(kv => kv.Key).ToList();
+            foreach (string k in oldMasterOco)
+                masterOcoFills.Remove(k);
         }
     }
 }

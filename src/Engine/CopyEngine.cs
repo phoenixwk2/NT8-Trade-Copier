@@ -74,6 +74,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private readonly HashSet<Order> ignoredMasterOrders = new HashSet<Order>();                         // master orders working at Enable
         private int reconcileQueued;
         private readonly Dictionary<string, DateTime> ocoFills = new Dictionary<string, DateTime>();       // follower OCO id -> when a member filled
+        private readonly Dictionary<string, DateTime> masterOcoFills = new Dictionary<string, DateTime>(); // master OCO id -> when a member filled
         private readonly Dictionary<string, string> ocoSuffix = new Dictionary<string, string>();          // master OCO|follower -> suffix of the follower OCO id in use (NinjaTrader never lets an OCO id be reused)
         private System.Threading.Timer reconcileTimer;                                                      // delayed reconcile for throttled modifies
 
@@ -212,6 +213,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             processedExecutions.Clear();
             slipStats.Clear();
             ocoFills.Clear();
+            masterOcoFills.Clear();
             ocoSuffix.Clear();
         }
 
