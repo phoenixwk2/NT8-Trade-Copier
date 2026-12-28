@@ -281,9 +281,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                         {
                             int heldPos = (st.Position * dir > 0) ? Math.Abs(st.Position) : 0;
                             tw.EntryCap = Math.Max(li.Qty, max - heldPos - PendingEntryQty(f, ev.Instrument.FullName, dir));
-                            // Smaller than the Master's part-filled order: probably adopted for the rest only, so never grow it
+                            // Smaller than the Master's part-filled order: probably adopted for the rest only, so keep the difference
                             if (ev.Filled > 0 && li.Qty < scaled)
-                                tw.EntryCap = li.Qty;
+                                tw.QtyOffset = scaled - li.Qty;
                         }
                         Log("  " + f.Name + ": re-linked existing follower order (" + li.Qty + ")");
                         continue;
