@@ -280,7 +280,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (!IsTerminal(state))
             {
                 // Order Mode: a twin reaching Working/Accepted may now be changeable - re-check pending changes
-                if (CopyMode == ModeOrder && (state == OrderState.Working || state == OrderState.Accepted))
+                if (CopyMode == ModeOrder && (state == OrderState.Working || state == OrderState.Accepted || state == OrderState.PartFilled))
                 {
                     bool isTwin;
                     lock (syncLock)

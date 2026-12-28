@@ -126,6 +126,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public bool Done;
             public string Oco = string.Empty;       // follower-side OCO id of the live order ("" if none)
             public string OcoUsedSuffix;            // suffix of the OCO id this twin last submitted with (null = never submitted by this copier run)
+            public DateTime GrowSince;              // UTC time a part-filled exit first looked too small (default = it does not)
             public DateTime LastChange;             // UTC time the last Change was planned (modify throttle)
         }
 

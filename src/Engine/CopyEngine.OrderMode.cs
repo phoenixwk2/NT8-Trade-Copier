@@ -551,6 +551,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             Dictionary<string, int> pos = new Dictionary<string, int>();
             Dictionary<MirrorTwin, OrderState> states = new Dictionary<MirrorTwin, OrderState>();
+            Dictionary<MirrorTwin, int> fills = new Dictionary<MirrorTwin, int>();
             Dictionary<MirrorTwin, TermInfo> terms = new Dictionary<MirrorTwin, TermInfo>();
             foreach (MirrorTwin tw in twins)
             {
@@ -563,6 +564,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 {
                     OrderState os = ord.OrderState;
                     states[tw] = os;
+                    fills[tw] = ord.Filled;
                     if (IsTerminal(os))
                     {
                         TermInfo ti = new TermInfo();
@@ -587,11 +589,16 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     MirrorGroup g = tw.Group;
                     int fpos = pos[FollowerKey(tw.Account, g.Instrument)];
 
+                    // An order's quantity includes what it has already filled
+                    int filled = 0;
+                    if (tw.Order != null) fills.TryGetValue(tw, out filled);
+
                     int desired;
+                    int avail = 0;
                     if (g.IsExit)
                     {
-                        int avail = (fpos * g.Dir < 0) ? Math.Abs(fpos) : 0;
-                        desired = Math.Min(ScaleOrderQty(g.MasterQty), avail);
+                        avail = (fpos * g.Dir < 0) ? Math.Abs(fpos) : 0;
+                        desired = Math.Min(ScaleOrderQty(g.MasterQty), avail + filled);
                     }
                     else
                     {
@@ -636,22 +643,49 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     if (s == OrderState.CancelPending || s == OrderState.CancelSubmitted || tw.CancelRequested)
                         continue;
 
-                    if (g.IsExit && desired <= 0)
+                    if (filled > 0 && filled >= tw.SentQty) continue;      // finished; its last event is on the way
+
+                    if (desired <= filled)
                     {
                         tw.CancelRequested = true;
-                        tw.ReHold = !g.MasterTerminal;
+                        tw.ReHold = g.IsExit && avail == 0 && !g.MasterTerminal;
                         TwinAction x = new TwinAction();
                         x.Kind = ActCancel;
                         x.Twin = tw;
                         x.Order = ord;
                         actions.Add(x);
+                        if (!g.IsExit || avail > 0)
+                        {
+                            // The Master cut its order to no more than this Follower has already filled
+                            if (filled > desired) outOfSync = true;
+                            Log("  " + tw.Account.Name + ": order " + ShortId(g.MasterId) + " already filled " + filled + ", master now wants "
+                                + desired + " - cancelling the rest" + (filled > desired ? " (follower is OUT OF SYNC)" : string.Empty));
+                            continue;
+                        }
                         Log("  " + tw.Account.Name + ": follower position " + FormatPos(fpos) + " no longer supports exit order "
                             + ShortId(g.MasterId) + " - cancelling" + (tw.ReHold ? " (held again)" : string.Empty));
                         continue;
                     }
 
                     if (g.Type == OrderType.Market) continue;
-                    if (s != OrderState.Working && s != OrderState.Accepted) continue;
+                    if (s != OrderState.Working && s != OrderState.Accepted && s != OrderState.PartFilled) continue;
+
+                    // Just after a partial fill the position can lag the order, which makes an exit look too small.
+                    // Let it grow only if that lasts.
+                    if (g.IsExit && filled > 0 && desired > tw.SentQty)
+                    {
+                        if (tw.GrowSince == default(DateTime)) tw.GrowSince = DateTime.UtcNow;
+                        double growWait = PartFillSettleMs - (DateTime.UtcNow - tw.GrowSince).TotalMilliseconds;
+                        if (growWait > 0)
+                        {
+                            desired = tw.SentQty;
+                            if (minWait < 0 || growWait < minWait) minWait = growWait;
+                        }
+                    }
+                    else
+                    {
+                        tw.GrowSince = default(DateTime);
+                    }
 
                     bool limitChanged = PriceDiff(g.Limit, tw.SentLimit);
                     bool stopChanged = PriceDiff(g.Stop, tw.SentStop);
