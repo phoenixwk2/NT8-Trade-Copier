@@ -133,6 +133,7 @@ namespace NinjaTrader.Cbi
         public int RejectNext;                  // reject this many submits
         public volatile bool HoldMarketOrders;  // market orders stay Working
         public volatile bool IgnoreCancels;
+        public volatile int FillLagMs;          // the order shows a fill this long before the execution and position do
         public volatile bool RejectChanges;     // the order goes on as it was
         public int Submits, Changes, Cancels;
         internal readonly HashSet<string> SpentOco = new HashSet<string>();
@@ -267,6 +268,7 @@ namespace NinjaTrader.Cbi
             Execution x = new Execution { Account = a, Instrument = o.Instrument, ExecutionId = Guid.NewGuid().ToString("N"),
                 MarketPosition = o.Dir > 0 ? MarketPosition.Long : MarketPosition.Short, Quantity = qty, Price = price };
             if (done) End(o, OrderState.Filled); else a.Raise(o, OrderState.PartFilled);
+            if (a.FillLagMs > 0) Thread.Sleep(a.FillLagMs);
             lock (a.Executions) a.Executions.Add(x);
             SetPosition(a, o.Instrument, a.Net(o.Instrument) + o.Dir * qty);
             a.Raise(x);

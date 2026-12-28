@@ -430,6 +430,65 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Order_RelinkAfterMasterWentFlatKeepsTwinSize()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                Order o = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990);
+                Order twin = b.F[0].LiveOrders.Single();
+                b.Fill(o, 2); b.Fill(twin, 2);
+                b.Place(b.M, OrderAction.Sell, 2); b.Nets("both flat", 0);
+                b.Disable(); b.Enable(); Thread.Sleep(300); b.Settle();
+                b.Eq(5, twin.Quantity, "order size");
+                b.Fill(o); b.Fill(twin); b.Nets("same as master", 3);
+            }
+        }
+
+        public static void Order_AdoptWaitsForMasterPositionToCatchUp()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                Order o = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990);
+                b.M.FillLagMs = 150;
+                b.OnPrompt = () => { b.Fill(o, 2, false); b.Until(() => o.Filled == 2, "fill"); };
+                b.Enable();
+                b.Eq(5, b.F[0].LiveOrders.Single().Quantity, "whole order sent");
+                b.Fill(o); b.Fill(b.F[0].LiveOrders.Single()); b.Nets("same as master", 5);
+            }
+        }
+
+        public static void Order_RelinkWaitsForFollowerPositionToCatchUp()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                Order o = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990);
+                b.Fill(o, 2); b.SetPosition(b.F[0], 2);
+                b.Enable();
+                Order twin = b.F[0].LiveOrders.Single();
+                b.Eq(3, twin.Quantity, "only the rest");
+                b.Disable();
+                b.Place(b.F[0], OrderAction.Buy, 1, OrderType.Limit, 4900, name: "TCA_O_gone");      // to get a prompt
+                b.Answers["Orphan"] = PromptAnswer.No;
+                b.F[0].FillLagMs = 150;
+                b.OnPrompt = () => { b.Fill(twin, 1, false); b.Until(() => twin.Filled == 1, "fill"); };
+                b.Enable(); Thread.Sleep(300); b.Settle();
+                b.Eq(3, twin.Quantity, "order size");
+                b.Fill(o); b.Fill(twin); b.Nets("same as master", 5);
+            }
+        }
+
+        public static void Order_CancelledWhileAdoptingIsCancelledOnFollower()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                Order o = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990);
+                b.OnLog = line => { if (line.Contains("Copying ENABLED")) { b.OnLog = null; b.M.Cancel(new[] { o }); b.Until(() => !o.Live, "cancel"); } };
+                b.Enable();
+                b.Eq(0, b.F[0].LiveOrders.Count, "live follower orders");
+            }
+        }
+
         public static void Order_MasterIncreaseWhileOffIsFollowedAfterRelink()
         {
             using (Bench b = OrderBench(1))

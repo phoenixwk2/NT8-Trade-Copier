@@ -21,7 +21,7 @@ namespace TradeCopier.Tests
                 .OrderByDescending(m => m.Name.StartsWith("Auto_")).ToList();       // the slow ones first
             int failed = 0;
             Stopwatch w = Stopwatch.StartNew();
-            Parallel.ForEach(Partitioner.Create(tests, EnumerablePartitionerOptions.NoBuffering), new ParallelOptions { MaxDegreeOfParallelism = 12 }, m =>
+            Parallel.ForEach(Partitioner.Create(tests, EnumerablePartitionerOptions.NoBuffering), new ParallelOptions { MaxDegreeOfParallelism = 24 }, m =>
             {
                 try { m.Invoke(null, null); Console.WriteLine("ok   " + m.Name); }
                 catch (Exception e)
