@@ -10,6 +10,18 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`.
 
+## 0.2.3 - 2026-12-28 - found in the pre-merge review (not yet run in NinjaTrader)
+
+**C12, continued - An ignored order's fills could turn a later exit into an entry** (22). Commit `a5f30f6`
+- Was: if a Master order that had been declined at adoption had part-filled, and was reported as Accepted or Working again
+  while a RESET was running, its fills were kept as "waiting to be copied". Later orders on that instrument were judged by
+  the wrong Master position. In the reproduction, a Master exit sold a flat Follower short.
+- Now: ignored orders are left out.
+- Code: `ApplyMasterSnapshot` in `CopyEngine.Enable.cs`.
+- Tests: `Order_IgnoredOrderChangedDuringResetIsNotCountedAgain`.
+- Watch: whether NinjaTrader reports a changed part-filled order that way is not confirmed. The test sends it directly.
+- Known, not changed: a late close (C13) that is dropped because the position never showed leaves no log line.
+
 ## 0.2.2 - 2026-12-28 - found in Sim testing of 0.2.1
 
 **C13, continued - A late entry that had waited could still be left open** (23). Commit `53b6435`

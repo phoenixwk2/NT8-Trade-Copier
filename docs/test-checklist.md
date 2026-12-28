@@ -113,3 +113,5 @@ Quick run, 2026-12-28, checked against both logs. E1 to C06 ran on 0.2.1; O13 wa
 **0.2.2.** Installed 2026-12-28 and quick run complete. **Still open:** O11, O12 and C1 to C3. E2 to E7, O1, O2,
 O5 to O8, R3 to R6 and A2 to A4 were not repeated after 0.2.0. A Master exit filling while copying is being turned on or
 during a RESET (C12), and an Orphan that fills instead of cancelling, are covered only by automated tests.
+
+**0.2.3.** Sim tests **open**: repeat E1, O13 and R1 after installing.
