@@ -42,6 +42,17 @@ Found by reviewing 0.2.0 before merging. Each one had a failing test before it w
   `Order_RoundTripWhileAdoptingIsClassedInOrder`, `Order_MasterExitDuringResetIsNotCopiedAsAnEntry`.
 - Watch: relies on NinjaTrader's executions naming their order. The property exists, but this is not yet confirmed on Sim.
 
+**C13 - A Follower was left in a position when the Master got out first** (23). Commit `1fb3720`
+- Was: if the Master's exit filled before a Follower's entry did, the Held exit was dropped. When the entry then filled, the
+  Follower stayed in the position with no exit and no flag. V5 did the same.
+- Now (decided by the user, 2026-12-28): the Follower's late entry is left working, and what fills is closed at market. The
+  copier never closes more than the late entry filled, than the Master closed, or than the Follower holds beyond the Master's
+  position. A close is sent once. If it is rejected, the Follower is flagged and the close is not repeated.
+- Code: `CopyEngine.LateEntry.cs`, called from `CopyEngine.OrderMode.cs`. Auto-Correct waits while a close is due.
+- Tests: the eleven `Late_` tests.
+- Watch: after another exit has just filled, the close waits a second so the position can catch up. Turning copying off
+  forgets a close that is still due.
+
 ## 0.2.0 - 2026-12-27 - copy engine (Sim testing under way)
 
 ### Faults inherited from V5, fixed on purpose

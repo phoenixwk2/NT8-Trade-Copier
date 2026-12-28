@@ -87,6 +87,7 @@ Faults in V5 that the add-on fixes. The [change log](../CHANGELOG.md) has the de
 21. **A Follower that cannot be corrected**, because the order is too large or it is disconnected, keeps its exit
     orders. (C11)
 22. **A Master exit made while copying is being turned on**, or during a RESET, is never copied as an entry. (C12)
+23. **A Follower entry that fills after the Master is already out** is closed at market (Order Mode). (C13)
 
 Two V5 details that are easy to lose in the port:
 

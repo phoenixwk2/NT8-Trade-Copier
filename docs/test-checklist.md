@@ -45,6 +45,7 @@ The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains acco
 | O10 | With O3's bracket live: copying off, cancel the Followers' orders, copying on, adopt | Bracket is placed again, not rejected (C04) |
 | O11 | If a Follower order part-fills, move the Master's order | The rest follows. Note the order state NinjaTrader shows (C05) |
 | O12 | If a Master entry part-fills while copying is off, turn copying on and adopt | Follower gets only what it lacks and ends equal to M (C06) |
+| O13 | Auto-Correct off. M places a buy limit. Drag F1's copy well below it. Let M fill, then close M at market. Then drag F1's order up so that it fills | F1's order is left working. When it fills, F1 is closed at market once and ends flat (C13) |
 
 ## Enable, RESET and claims
 
@@ -93,4 +94,4 @@ Turn it on with interval 3 and settle 1.
 | A1 to A5 | Passed |
 | C1 to C3 | **Open.** Postponed until the data feed can be interrupted |
 
-**0.2.1.** Not yet installed. After installing, repeat E1, O3, O9, O10, R1, R2, R7, R8 and A1 to A5, and run R9.
+**0.2.1.** Not yet installed. After installing, repeat E1, O3, O9, O10, R1, R2, R7, R8 and A1 to A5, and run O13 and R9.
