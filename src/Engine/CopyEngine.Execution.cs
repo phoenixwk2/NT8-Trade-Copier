@@ -316,11 +316,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
 
             if (handled)
-            {
-                // A failed market order leaves the position as it was: exits held back for it may go out again
-                if (state != OrderState.Filled) RequestReconcile();
                 UpdateStatusAsync();
-            }
         }
 
         // Inside syncLock. Slippage = ticks the follower's average fill was WORSE than the master fill
@@ -369,6 +365,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private void HandleTerminalOrder(Order o, TrackedOrder t, OrderState state, int quantity, int filled, double avgFill, string detail)
         {
             trackedOrders.Remove(o);
+
+            // Exits held back while this order was working may go out now. The pause lets the position catch up.
+            if (CopyMode == ModeOrder)
+                ScheduleReconcile(AfterMarketOrderMs);
 
             if (state == OrderState.Filled)
             {

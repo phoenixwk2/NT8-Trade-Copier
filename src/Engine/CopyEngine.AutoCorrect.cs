@@ -338,6 +338,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     {
                         // The position may not show that fill yet: selling now could reverse it
                         a.State.Seen = 0;
+                        a.State.Attempts--;     // nothing was sent
                         Log("AUTO-CORRECT: an exit order on " + a.Follower.Name + " filled while it was being cancelled - checking again before correcting");
                         continue;
                     }
