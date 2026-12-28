@@ -10,7 +10,7 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`.
 
-## 0.2.0 - 2026-12-27 - copy engine (not yet run in NinjaTrader)
+## 0.2.0 - 2026-12-27 - copy engine (Sim testing under way)
 
 ### Faults inherited from V5, fixed on purpose
 

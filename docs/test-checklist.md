@@ -78,3 +78,16 @@ Turn it on with interval 3 and settle 1.
 | C1 | Copying on, M long 1. Disconnect, then reconnect | Warning and OUT OF SYNC, no orders sent on disconnecting or reconnecting. RESET while disconnected is refused (C01) |
 | C2 | After C1, M buys 1 | Followers follow once. No old trade is copied again |
 | C3 | Order Mode with a limit working. Close and restart NinjaTrader | Copying is off. Turning it on offers to re-link or adopt |
+
+## Results
+
+**0.2.0, 2026-12-27 and 28.** Checked against the copier's log and NinjaTrader's own log.
+
+| Steps | Result |
+|---|---|
+| E1 to E7 | Passed |
+| O1 to O10 | Passed. O4's moves were about a second apart, so moves that overlap were not tested |
+| O11, O12 | **Open.** Need a part-filled order |
+| R1 to R8 | Passed |
+| A1 to A5 | Passed |
+| C1 to C3 | **Open.** Postponed until the data feed can be interrupted |
