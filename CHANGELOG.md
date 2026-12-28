@@ -10,7 +10,7 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`.
 
-## 0.2.3 - 2026-12-28 - found in the pre-merge review (not yet run in NinjaTrader)
+## 0.2.3 - 2026-12-28 - found in the pre-merge review (short Sim check: see the test checklist)
 
 **C12, continued - An ignored order's fills could turn a later exit into an entry** (22). Commit `a5f30f6`
 - Was: if a Master order that had been declined at adoption had part-filled, and was reported as Accepted or Working again
