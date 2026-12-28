@@ -44,6 +44,15 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 }
             }
 
+            // Without a connection the Master's positions may read as flat
+            Account master = found != null ? found.Master : masterAccount;
+            if (!IsConnected(master))
+            {
+                Warn(prompts, "Master account '" + master.Name + "' is not connected, so its positions cannot be trusted. RESET is refused.\n\n"
+                     + "Reconnect it, check its positions, then try again.");
+                return false;
+            }
+
             if (HasWorkingCopierOrders())
             {
                 Warn(prompts, "Copier orders are still working. Wait for them to finish before syncing.");
@@ -163,6 +172,14 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return true;
         }
 
+        // Worker thread
+        private void AbortReset(string why)
+        {
+            outOfSync = true;
+            Log("RESET aborted: " + why + " - no position orders sent. Check the accounts, then RESET again");
+            UpdateStatusAsync();
+        }
+
         // Worker thread. Serialized with fill processing, so live copying (if on) resumes
         // cleanly from the new snapshot. Copy on/off state is left as it was.
         private void RunReset(List<LeftoverOrder> cancelFirst)
@@ -172,6 +189,12 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 outOfSync = true;
                 Log("RESET aborted: copier orders still working");
                 UpdateStatusAsync();
+                return;
+            }
+
+            if (!IsConnected(masterAccount))
+            {
+                AbortReset("the Master is not connected");
                 return;
             }
 
@@ -192,6 +215,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             // All NinjaTrader reads first, outside syncLock
             MasterSnapshot snap = ReadMasterSnapshot();
+            if (!IsConnected(masterAccount))
+            {
+                AbortReset("the Master disconnected");
+                return;
+            }
 
             Dictionary<string, Instrument> insts = GetInstrumentsToCheck();
             foreach (KeyValuePair<string, Instrument> kv in snap.Instruments)

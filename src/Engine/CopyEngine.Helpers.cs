@@ -36,6 +36,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return states;
         }
 
+        private static bool IsConnected(Account acc)
+        {
+            return acc.Connection != null && acc.Connection.Status == ConnectionStatus.Connected;
+        }
+
         private static int GetSignedPosition(Account acc, Instrument inst)
         {
             lock (acc.Positions)
