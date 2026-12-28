@@ -95,3 +95,16 @@ Turn it on with interval 3 and settle 1.
 | C1 to C3 | **Open.** Postponed until the data feed can be interrupted |
 
 **0.2.1.** Installed 2026-12-28. Sim tests **open**, postponed until there is time. Repeat E1, O3, O9, O10, R1, R2, R7, R8 and A1 to A5, and run O13 and R9.
+
+Quick run, 2026-12-28, checked against both logs:
+
+| Steps | Result |
+|---|---|
+| E1, E4 | Passed |
+| O3, O4 | Passed. Moves were at least 0.7 s apart and accepted in about 0.1 s, so moves that overlap were not tested |
+| O9, O10 | Passed on the second run. The first did not count (the Master's orders were cancelled instead) |
+| C06 Orphans | Passed: copying off, Master limit cancelled, copying on, Orphans cancelled |
+| O13 | **Failed** on the first run (Follower left long, no flag), passed on the second. Fixed in 0.2.2, to be repeated |
+| R1, R2, R7, R8, R9, A1, A5 | **Open.** Not run yet |
+
+**0.2.2.** Not installed yet. Sim tests **open**: run O13 and the steps left open above.

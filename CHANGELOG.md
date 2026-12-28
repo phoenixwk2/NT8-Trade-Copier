@@ -10,6 +10,16 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`.
 
+## 0.2.2 - 2026-12-28 - found in Sim testing of 0.2.1
+
+**C13, continued - A late entry that had waited could still be left open** (23). Commit `53b6435`
+- Was: if the late entry had sat unfilled for more than a second and then showed filled before the position did, the close
+  that was due was dropped. Nothing was logged and nothing was flagged. Seen on Sim with 0.2.1 (O13, first run).
+- Now: a new fill keeps the close due until the position shows it.
+- Code: `CloseLateEntries` in `CopyEngine.LateEntry.cs`.
+- Tests: `Late_EntryThatWaitedFillsBeforeThePositionShows`.
+- Watch: a position that shows more than a second after the fill would still be missed.
+
 ## 0.2.1 - 2026-12-28 - fixes from the code review (not yet run in NinjaTrader)
 
 Found by reviewing 0.2.0 before merging. Each one had a failing test before it was fixed.
