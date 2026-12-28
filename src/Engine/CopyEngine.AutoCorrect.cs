@@ -315,10 +315,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 a.State.Attempts++;
                 a.State.LastAttempt = DateTime.UtcNow;
 
-                // Stray position: cancel that follower's working exit-side orders on the instrument (ATM stops/targets and
+                // Position being flattened or reversed: cancel that follower's working exit-side orders on the instrument (ATM stops/targets and
                 // any other name) and, in Order Mode, its leftover tagged orders - never flatten underneath orders that
                 // could not be cancelled
-                if (a.Target == 0)
+                if (EndsPosition(a.Cur, a.Target))
                 {
                     List<LeftoverOrder> stale = ReadClosingSideOrders(a.Follower, a.Instrument, a.Cur);
                     stale.AddRange(TakeManagedExits(a.Follower, a.Instrument));
@@ -345,7 +345,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     if (!cancelled)
                     {
                         outOfSync = true;
-                        Log("AUTO-CORRECT: leftover orders on " + a.Follower.Name + " could not be cancelled - NOT flattening");
+                        Log("AUTO-CORRECT: leftover orders on " + a.Follower.Name + " could not be cancelled - NOT correcting");
                         UpdateStatusAsync();
                         continue;
                     }

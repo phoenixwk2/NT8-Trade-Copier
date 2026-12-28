@@ -104,10 +104,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
 
             List<LeftoverOrder> unmanaged = ReadLeftoverTaggedOrders();
-            // Followers RESET is about to flatten: their working exit-side orders (ATM stops/targets etc.) would reverse them
+            // Followers RESET is about to flatten or reverse: their working exit-side orders (ATM stops/targets etc.) would reverse them
             foreach (SyncItem item in plan)
             {
-                if (item.Target != 0 || item.Current == 0) continue;
+                if (!EndsPosition(item.Current, item.Target)) continue;
                 foreach (LeftoverOrder lo in ReadClosingSideOrders(item.Follower, item.Instrument, item.Current))
                 {
                     if (!unmanaged.Any(x => x.Order == lo.Order))
@@ -122,9 +122,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     unmanagedLines.Add("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
 
                 PromptAnswer choice = prompts.AskYesNoCancel(
-                    unmanaged.Count + " follower order(s) are still working that RESET would leave behind (Trade Copier orders, and exit-side orders such as ATM stops/targets on positions being flattened):\n\n"
+                    unmanaged.Count + " follower order(s) are still working that RESET would leave behind (Trade Copier orders, and exit-side orders such as ATM stops/targets on positions being flattened or reversed):\n\n"
                     + FormatLines(unmanagedLines)
-                    + "\nRESET flattens positions with market orders, so these could fill afterwards and open a new position.\n\n"
+                    + "\nRESET uses market orders, so these could fill afterwards and open or add to a position.\n\n"
                     + "YES = cancel them, then sync\nNO = sync without cancelling them\nCANCEL = abort RESET",
                     "Trade Copier - Unmanaged Follower Orders");
 
@@ -213,7 +213,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
             foreach (SyncItem item in confirmed)
             {
-                if (item.Target != 0 || item.Current == 0) continue;
+                if (!EndsPosition(item.Current, item.Target)) continue;
                 if (ReadClosingSideOrders(item.Follower, item.Instrument, item.Current).Any(lo => !shown.Any(x => x.Order == lo.Order)))
                 {
                     AbortReset("a new exit order appeared on " + item.Follower.Name + " after the preview");

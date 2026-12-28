@@ -61,6 +61,13 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return 0;
         }
 
+        // True if a move from cur to target ends the present position, flat or reversed. Its exit orders must go first:
+        // left working, they would open or add to a position on the other side.
+        private static bool EndsPosition(int cur, int target)
+        {
+            return cur != 0 && Math.Sign(cur) != Math.Sign(target);
+        }
+
         private int GetMasterNet(string instKey)
         {
             int v;
