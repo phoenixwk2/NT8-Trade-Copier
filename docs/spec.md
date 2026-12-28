@@ -84,6 +84,9 @@ Faults in V5 that the add-on fixes. The [change log](../CHANGELOG.md) has the de
     exited first. (C08)
 19. **Auto-Correct** cancels the copier's own exits, and confirms it, before flattening. (C09)
 20. **Reversing a Follower** through RESET or Auto-Correct deals with its old exit orders first, as flattening does. (C10)
+21. **A Follower that cannot be corrected**, because the order is too large or it is disconnected, keeps its exit
+    orders. (C11)
+22. **A Master exit made while copying is being turned on**, or during a RESET, is never copied as an entry. (C12)
 
 Two V5 details that are easy to lose in the port:
 

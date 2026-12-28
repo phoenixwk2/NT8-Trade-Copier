@@ -10,6 +10,38 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`.
 
+## 0.2.1 - 2026-12-28 - fixes from the code review (not yet run in NinjaTrader)
+
+Found by reviewing 0.2.0 before merging. Each one had a failing test before it was fixed.
+
+**C11 - A Follower could lose its stop and keep its position** (21). Commit `f9f2cec`
+- Was: RESET and Auto-Correct cancelled a Follower's exit orders first, and only then found that the correction was over
+  2 x Max Position or that the Follower was disconnected. No order was sent, and the stop was gone. V5 did the same when
+  flattening, and C10 had extended it to reversals.
+- Now: that check comes first. A Follower that cannot be corrected keeps its exit orders and is flagged. RESET also checks
+  for new exit orders again after cancelling.
+- Code: `WhyBlocked` in `CopyEngine.Execution.cs`, `FindNewExitOrder` in `CopyEngine.Reset.cs`, `CopyEngine.AutoCorrect.cs`.
+- Tests: `Reset_KeepsStopsOfAFollowerItCannotMove`, `Reset_AbortsIfAStopAppearsWhileCancelling`,
+  `Auto_KeepsStopsWhenTheMoveIsTooLarge`.
+
+**C06, continued - An Orphan that filled was not counted** (16). Commit `5516601`
+- Was: Orphans were cancelled after positions had been read. If one filled instead, the Follower ended too large, unflagged.
+- Now: Orphans are cancelled before positions are read, and before copying shows as on. A fill is counted and flagged.
+- Code: `RunEnable` in `CopyEngine.Enable.cs`, `ApplyAdoptionPlan` in `CopyEngine.Adoption.cs`.
+- Tests: `Order_OrphanThatFillsWhileAdoptingIsCounted`, `Order_TurnedOffWhileOrphansAreCancelled`.
+- Watch: cancelling Orphans can take up to 6 seconds, and copying shows as being turned on until it is done.
+
+**C12 - A Master exit could be copied as an entry** (22). Commit `561faa4`
+- Was: an order the Master placed and filled while copying was being turned on, or during a RESET, was judged by a
+  position that already included its own fill. Closing a long looked like opening a short, so a flat Follower was sold short.
+- Now: such an order is judged by the Master's position before its own fills. Those fills also count when working out what
+  a Follower lacks.
+- Code: `queuedOrders` and `uncopiedFills`, used in `CopyEngine.OrderMode.cs`, `CopyEngine.Enable.cs` and
+  `PositionOnceCopied` in `CopyEngine.Adoption.cs`.
+- Tests: `Order_MasterExitWhileAdoptingIsNotCopiedAsAnEntry`, `Order_MasterEntryWhileAdoptingIsNotCountedTwice`,
+  `Order_RoundTripWhileAdoptingIsClassedInOrder`, `Order_MasterExitDuringResetIsNotCopiedAsAnEntry`.
+- Watch: relies on NinjaTrader's executions naming their order. The property exists, but this is not yet confirmed on Sim.
+
 ## 0.2.0 - 2026-12-27 - copy engine (Sim testing under way)
 
 ### Faults inherited from V5, fixed on purpose

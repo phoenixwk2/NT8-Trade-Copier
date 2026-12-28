@@ -58,6 +58,7 @@ The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains acco
 | R6 | Close and reopen the test window while copying | Warned on closing. Copying continues and shows on reopening |
 | R7 | Copying off, M flat, F1 long 1. Press RESET. While the preview is open, **sell** 1 on M, then Yes | RESET aborts, nothing sent, OUT OF SYNC (C02). If M buys 1 instead, F1 already matches: 0 orders and no abort |
 | R8 | M short 1, F1 long 1 with its own sell stop, copying off. Press RESET, Yes | Asked about the stop. It is cancelled, then F1 is short 1 (C10) |
+| R9 | Max Position 1, M short 1, F1 long 2 with its own sell stop, copying off. Press RESET, Yes | Not asked about the stop. Log says BLOCKED, F1 stays long 2, its stop still works, OUT OF SYNC (C11) |
 
 ## Auto-Correct
 
@@ -91,3 +92,5 @@ Turn it on with interval 3 and settle 1.
 | R1 to R8 | Passed |
 | A1 to A5 | Passed |
 | C1 to C3 | **Open.** Postponed until the data feed can be interrupted |
+
+**0.2.1.** Not yet installed. After installing, repeat E1, O3, O9, O10, R1, R2, R7, R8 and A1 to A5, and run R9.
