@@ -743,6 +743,22 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Late_EntryThatWaitedFillsBeforeThePositionShows()
+        {
+            foreach (bool isLong in new[] { true, false })
+                using (Bench b = OrderBench(1))
+                {
+                    b.Enable();
+                    b.Fill(b.Place(b.M, isLong ? OrderAction.Buy : OrderAction.SellShort, 1, OrderType.Limit, isLong ? 4990 : 5010));
+                    b.Place(b.M, isLong ? OrderAction.Sell : OrderAction.BuyToCover, 1);
+                    Order entry = b.F[0].LiveOrders.Single();
+                    b.Settle(1300);             // long enough for nothing to have looked at the close that is due
+                    b.F[0].FillLagMs = 150;     // the order shows filled before the position does
+                    b.Fill(entry); b.Settle(1300);
+                    b.Nets("flat like the master, long " + isLong, 0); b.Eq(2, b.F[0].Submits, "one entry, one close");
+                }
+        }
+
         public static void Late_RestOfPartFilledEntryIsClosed()
         {
             using (Bench b = OrderBench(1))

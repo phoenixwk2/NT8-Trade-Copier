@@ -17,6 +17,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public int Dir;                                         // of the exit: -1 closes a long
             public int Owed;
             public int Closed;                                      // sent, whatever became of it: never repeated
+            public int Filled;                                      // of the entries, as last seen
             public HashSet<Order> Entries = new HashSet<Order>();   // the follower entries that were behind the master
             public DateTime ActiveAt = DateTime.UtcNow;             // last time more fills could still be on their way
         }
@@ -114,6 +115,13 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (!isCopyEnabled) return;
                 foreach (LateExit le in open)
                 {
+                    // A new fill may not be in the position yet, however long the entry had been waiting
+                    if (filled[le] > le.Filled)
+                    {
+                        le.Filled = filled[le];
+                        le.ActiveAt = DateTime.UtcNow;
+                    }
+
                     string key = FollowerKey(le.Account, le.Instrument);
                     DateTime closedAt;
                     bool closing = HasTrackedOrderLocked(key) || (lastClose.TryGetValue(key, out closedAt) && IsRecent(closedAt));
