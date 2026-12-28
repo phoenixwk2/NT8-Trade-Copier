@@ -56,7 +56,7 @@ The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains acco
 | R4 | Test 1 copying. In Test 2 use F1, press COPY and then RESET | Both refused, naming F1 |
 | R5 | Test 2 with its own Master and Follower, both groups on | Each Follower follows only its own Master |
 | R6 | Close and reopen the test window while copying | Warned on closing. Copying continues and shows on reopening |
-| R7 | Press RESET with F1 out of line. While the preview is open, trade M | RESET aborts, nothing sent, OUT OF SYNC (C02) |
+| R7 | Copying off, M flat, F1 long 1. Press RESET. While the preview is open, **sell** 1 on M, then Yes | RESET aborts, nothing sent, OUT OF SYNC (C02). If M buys 1 instead, F1 already matches: 0 orders and no abort |
 | R8 | M short 1, F1 long 1 with its own sell stop, copying off. Press RESET, Yes | Asked about the stop. It is cancelled, then F1 is short 1 (C10) |
 
 ## Auto-Correct
