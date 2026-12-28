@@ -138,19 +138,27 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     insts[keep.Instrument.FullName] = keep.Instrument;
             }
 
-            // Order Mode: while a follower entry order is working the position is EXPECTED to lag the master
+            // Order Mode: while a follower entry order is working the position is EXPECTED to lag the master, and once
+            // it has filled ahead of the master's own order the position is EXPECTED to lead it
             HashSet<string> entryBusy = new HashSet<string>();
+            HashSet<string> exitedFirst = new HashSet<string>();
             if (CopyMode == ModeOrder)
             {
                 lock (syncLock)
                 {
                     foreach (MirrorGroup g in groups.Values)
                     {
-                        if (g.IsExit) continue;
                         foreach (MirrorTwin tw in g.Twins.Values)
                         {
-                            if (!tw.Done && !tw.Failed && tw.Order != null)
+                            bool ahead = tw.Filled && !g.MasterTerminal;
+                            if (g.IsExit)
+                            {
+                                if (ahead) exitedFirst.Add(FollowerKey(tw.Account, g.Instrument));
+                            }
+                            else if (ahead || (!tw.Done && !tw.Failed && tw.Order != null))
+                            {
                                 entryBusy.Add(FollowerKey(tw.Account, g.Instrument));
+                            }
                         }
                     }
                 }
@@ -236,6 +244,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     {
                         kind = cur == 0 ? "missed entry" : "undersized";
                         correct = AutoCorrectMissedEntries;
+                        if (exitedFirst.Contains(key))
+                        {
+                            kind = "exited before the master";     // never buy back in
+                            correct = false;
+                        }
                     }
 
                     if (!correct)

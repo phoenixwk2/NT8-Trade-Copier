@@ -293,7 +293,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     {
                         if (!isExit)
                         {
-                            g.Twins.Remove(f.Name);
+                            // Holding a position this way round: it filled while copying was off, ahead of the Master
+                            if (st.Position * dir > 0) { tw.Done = true; tw.Filled = true; }
+                            else g.Twins.Remove(f.Name);
                             Log("  " + f.Name + ": no follower order found for master order " + ShortId(ev.OrderId)
                                 + " (filled, cancelled or never mirrored) - entry NOT recreated");
                         }
@@ -936,6 +938,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (state == OrderState.Filled)
             {
                 tw.Done = true;
+                tw.Filled = true;
                 Interlocked.Increment(ref ordersFilled);
                 if (!string.IsNullOrEmpty(tw.Oco))
                     ocoFills[tw.Oco] = DateTime.Now;     // OCO siblings are about to be cancelled by NinjaTrader - expected
