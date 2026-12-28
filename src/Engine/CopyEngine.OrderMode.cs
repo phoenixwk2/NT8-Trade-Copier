@@ -281,6 +281,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                         {
                             int heldPos = (st.Position * dir > 0) ? Math.Abs(st.Position) : 0;
                             tw.EntryCap = Math.Max(li.Qty, max - heldPos - PendingEntryQty(f, ev.Instrument.FullName, dir));
+                            // Smaller than the Master's part-filled order: probably adopted for the rest only, so never grow it
+                            if (ev.Filled > 0 && li.Qty < scaled)
+                                tw.EntryCap = li.Qty;
                         }
                         Log("  " + f.Name + ": re-linked existing follower order (" + li.Qty + ")");
                         continue;
@@ -316,15 +319,28 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     // Entry: cap by remaining room under Max Position Per Account
                     int held = (st.Position * dir > 0) ? Math.Abs(st.Position) : 0;
                     int room = max - held - PendingEntryQty(f, ev.Instrument.FullName, dir);
-                    int qty = Math.Min(scaled, room);
+
+                    // Adopting an entry the Master has part-filled: leave out what this Follower already holds of it
+                    int wanted = scaled;
+                    if (relink != null && ev.Filled > 0)
+                    {
+                        int filledPart = ScaleOrderQty(ev.Filled);
+                        int masterHeld = masterPos == 0 ? 0 : ScaleOrderQty(Math.Abs(masterPos));
+                        int missing = Math.Max(0, Math.Min(filledPart, masterHeld - held));
+                        tw.QtyOffset = filledPart - missing;
+                        wanted -= tw.QtyOffset;
+                        Log("  " + f.Name + ": master order already filled " + ev.Filled + " - sending " + wanted + " of " + scaled);
+                    }
+
+                    int qty = Math.Min(wanted, room);
                     if (qty <= 0)
                     {
                         FailTwinLocked(tw, "SKIP " + f.Name + " " + ev.Instrument.FullName + ": no room under Max Position ("
                             + max + ") - entry NOT copied");
                         continue;
                     }
-                    if (qty < scaled)
-                        Log("  " + f.Name + ": entry capped " + scaled + " -> " + qty + " by Max Position");
+                    if (qty < wanted)
+                        Log("  " + f.Name + ": entry capped " + wanted + " -> " + qty + " by Max Position");
 
                     tw.EntryCap = room;
 
@@ -602,7 +618,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     }
                     else
                     {
-                        desired = Math.Min(ScaleOrderQty(g.MasterQty), tw.EntryCap);
+                        desired = Math.Min(ScaleOrderQty(g.MasterQty) - tw.QtyOffset, tw.EntryCap);
                     }
 
                     Order ord = tw.Order;
