@@ -94,4 +94,4 @@ Turn it on with interval 3 and settle 1.
 | A1 to A5 | Passed |
 | C1 to C3 | **Open.** Postponed until the data feed can be interrupted |
 
-**0.2.1.** Not yet installed. After installing, repeat E1, O3, O9, O10, R1, R2, R7, R8 and A1 to A5, and run O13 and R9.
+**0.2.1.** Installed 2026-12-28. Sim tests **open**, postponed until there is time. Repeat E1, O3, O9, O10, R1, R2, R7, R8 and A1 to A5, and run O13 and R9.
