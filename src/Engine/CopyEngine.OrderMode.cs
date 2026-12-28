@@ -570,6 +570,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             Dictionary<string, int> pos = new Dictionary<string, int>();
             Dictionary<MirrorTwin, OrderState> states = new Dictionary<MirrorTwin, OrderState>();
             Dictionary<MirrorTwin, int> fills = new Dictionary<MirrorTwin, int>();
+            Dictionary<MirrorTwin, int> quantities = new Dictionary<MirrorTwin, int>();
             Dictionary<MirrorTwin, TermInfo> terms = new Dictionary<MirrorTwin, TermInfo>();
             foreach (MirrorTwin tw in twins)
             {
@@ -583,6 +584,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     OrderState os = ord.OrderState;
                     states[tw] = os;
                     fills[tw] = ord.Filled;
+                    quantities[tw] = ord.Quantity;
                     if (IsTerminal(os))
                     {
                         TermInfo ti = new TermInfo();
@@ -662,7 +664,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     if (s == OrderState.CancelPending || s == OrderState.CancelSubmitted || tw.CancelRequested)
                         continue;
 
-                    if (filled > 0 && filled >= tw.SentQty) continue;      // finished; its last event is on the way
+                    // Finished; its last event is on the way. Not SentQty: a change can be rejected.
+                    if (filled > 0 && filled >= quantities[tw]) continue;
 
                     if (desired <= filled)
                     {
