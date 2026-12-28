@@ -206,3 +206,14 @@ Run on Sim accounts, comparing with V5's expected behavior. Write the detailed s
 - Sizing per Follower
 - An instrument list
 - Licensing, obfuscation or an installer
+
+## To look at later
+
+Known behavior left as it is for now. Nothing here changes without a decision first. The rule for all of them: the
+copier must not overrule the trader.
+
+- **Exits placed before the entry fills** (Order Mode, seen on Sim 2026-12-28). An order counts as an exit only if the
+  Master already has a position when it is placed. A target or stop placed while the Master is flat is therefore copied
+  as an entry, not Held. If a Follower misses the real entry and that order then fills, the Follower ends up with a
+  position the wrong way round. ATM brackets are not affected, because they are placed after the fill. Until this is
+  decided, use an ATM or place exits once in the position.
