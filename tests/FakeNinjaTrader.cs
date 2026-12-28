@@ -1,5 +1,12 @@
 // A small stand-in for the parts of NinjaTrader the engine uses. Each FakeMarket has one exchange thread that applies
 // submits, changes and cancels in order and raises events, as NinjaTrader does, on a thread the engine does not own.
+//
+// Checked against NinjaTrader's logs of Sim accounts, 2026-12-27 and 28 (249 orders):
+//   limit, market   Submitted, Accepted, Working, Filled     change: ChangeSubmitted, Accepted, Working
+//   stop, MIT       Submitted, Accepted                      change: ChangeSubmitted, Accepted
+//   any             CancelSubmitted, Cancelled
+//   a fill          the order, then the execution, then the position (see FillLagMs)
+// Not in those logs, so still assumptions: part fills, rejections, a triggered stop, disconnects and live brokers.
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
@@ -238,7 +245,7 @@ namespace NinjaTrader.Cbi
                 return;
             }
             a.Raise(o, OrderState.Accepted);
-            a.Raise(o, OrderState.Working);
+            if (!Triggered(o)) a.Raise(o, OrderState.Working);
             if (o.OrderType == OrderType.Market && !a.HoldMarketOrders)
                 DoFill(o, o.Quantity, o.Instrument.Last);
         }
@@ -248,7 +255,15 @@ namespace NinjaTrader.Cbi
             if (!o.Live) return;
             o.Account.Raise(o, OrderState.ChangeSubmitted);
             if (!o.Account.RejectChanges) { o.Quantity = q; o.LimitPrice = l; o.StopPrice = s; }
-            o.Account.Raise(o, o.Filled > 0 ? OrderState.PartFilled : OrderState.Working);
+            if (o.Filled > 0) { o.Account.Raise(o, OrderState.PartFilled); return; }     // not seen in a NinjaTrader log
+            o.Account.Raise(o, OrderState.Accepted);
+            if (!Triggered(o)) o.Account.Raise(o, OrderState.Working);
+        }
+
+        // NinjaTrader's Sim leaves stop and MIT orders Accepted; only limit and market orders go on to Working
+        private static bool Triggered(Order o)
+        {
+            return o.OrderType == OrderType.StopMarket || o.OrderType == OrderType.StopLimit || o.OrderType == OrderType.MIT;
         }
 
         internal void DoCancel(Order o)
