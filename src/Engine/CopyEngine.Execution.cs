@@ -316,7 +316,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
 
             if (handled)
+            {
+                // A failed market order leaves the position as it was: exits held back for it may go out again
+                if (state != OrderState.Filled) RequestReconcile();
                 UpdateStatusAsync();
+            }
         }
 
         // Inside syncLock. Slippage = ticks the follower's average fill was WORSE than the master fill

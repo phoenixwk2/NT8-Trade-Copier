@@ -83,6 +83,24 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return list;
         }
 
+        // Worker thread. The copier's own live exits on this follower and instrument, marked as being cancelled by us.
+        private List<LeftoverOrder> TakeManagedExits(Account f, Instrument inst)
+        {
+            List<LeftoverOrder> list = new List<LeftoverOrder>();
+            lock (syncLock)
+            {
+                foreach (KeyValuePair<Order, MirrorTwin> kv in twinByOrder)
+                {
+                    MirrorTwin tw = kv.Value;
+                    if (tw.Account != f || !tw.Group.IsExit || tw.Group.Instrument.FullName != inst.FullName) continue;
+                    tw.CancelRequested = true;
+                    tw.ReHold = !tw.Group.MasterTerminal;
+                    list.Add(new LeftoverOrder { Account = f, Order = kv.Key });
+                }
+            }
+            return list;
+        }
+
         private void ResetAutoSeen()
         {
             foreach (AutoState a in autoStates.Values)
@@ -303,6 +321,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (a.Target == 0)
                 {
                     List<LeftoverOrder> stale = ReadClosingSideOrders(a.Follower, a.Instrument, a.Cur);
+                    stale.AddRange(TakeManagedExits(a.Follower, a.Instrument));
                     if (CopyMode == ModeOrder)
                     {
                         foreach (LeftoverOrder lo in ReadLeftoverTaggedOrders())
@@ -313,7 +332,16 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                                 stale.Add(lo);
                         }
                     }
-                    if (stale.Count > 0 && !CancelOrphans(stale, "AUTO-CORRECT: leftover order"))
+                    int filledBefore = TotalFilled(stale);
+                    bool cancelled = stale.Count == 0 || CancelOrphans(stale, "AUTO-CORRECT: exit order");
+                    if (TotalFilled(stale) != filledBefore)
+                    {
+                        // The position may not show that fill yet: selling now could reverse it
+                        a.State.Seen = 0;
+                        Log("AUTO-CORRECT: an exit order on " + a.Follower.Name + " filled while it was being cancelled - checking again before correcting");
+                        continue;
+                    }
+                    if (!cancelled)
                     {
                         outOfSync = true;
                         Log("AUTO-CORRECT: leftover orders on " + a.Follower.Name + " could not be cancelled - NOT flattening");

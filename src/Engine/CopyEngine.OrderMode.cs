@@ -634,7 +634,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                             continue;
                         }
 
-                        if (g.IsExit && desired > 0)
+                        // Not while a market order of ours is about to change this position
+                        if (g.IsExit && desired > 0 && !HasTrackedOrderLocked(FollowerKey(tw.Account, g.Instrument)))
                         {
                             TwinAction c = new TwinAction();
                             c.Kind = ActCreate;
@@ -754,6 +755,16 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
 
             UpdateStatusAsync();
+        }
+
+        // Inside syncLock
+        private bool HasTrackedOrderLocked(string key)
+        {
+            foreach (TrackedOrder t in trackedOrders.Values)
+            {
+                if (t.Key == key) return true;
+            }
+            return false;
         }
 
         // Worker thread, no locks held
