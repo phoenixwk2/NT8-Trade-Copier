@@ -44,6 +44,7 @@ The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains acco
 | O9 | Place a limit on M with copying off, then turn it on | Asked whether to adopt it |
 | O10 | With O3's bracket live: copying off, cancel the Followers' orders, copying on, adopt | Bracket is placed again, not rejected (C04) |
 | O11 | If a Follower order part-fills, move the Master's order | The rest follows. Note the order state NinjaTrader shows (C05) |
+| O12 | If a Master entry part-fills while copying is off, turn copying on and adopt | Follower gets only what it lacks and ends equal to M (C06) |
 
 ## Enable, RESET and claims
 
@@ -56,6 +57,7 @@ The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains acco
 | R5 | Test 2 with its own Master and Follower, both groups on | Each Follower follows only its own Master |
 | R6 | Close and reopen the test window while copying | Warned on closing. Copying continues and shows on reopening |
 | R7 | Press RESET with F1 out of line. While the preview is open, trade M | RESET aborts, nothing sent, OUT OF SYNC (C02) |
+| R8 | M short 1, F1 long 1 with its own sell stop, copying off. Press RESET, Yes | Asked about the stop. It is cancelled, then F1 is short 1 (C10) |
 
 ## Auto-Correct
 

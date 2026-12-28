@@ -28,7 +28,8 @@ items in the [specification](docs/spec.md#changes-from-v5).
 - Was: positions were read again after the prompt and acted on, whatever had been shown. Stops found before the prompt
   were the only ones cancelled.
 - Now: RESET aborts and flags Out of Sync if positions changed, a new exit order appeared, or an order filled while it
-  was being cancelled. Except for that last case, it aborts before cancelling anything where it can.
+  was being cancelled. It checks before cancelling anything, and again afterwards. If the second check fails, the log
+  says that exit orders were already cancelled.
 - Code: `CopyEngine.Reset.cs`, `TotalFilled` in `CopyEngine.Adoption.cs`.
 - Tests: `Reset_AbortsIfPositionsChangeWhilePromptIsOpen`, `Reset_AbortHappensBeforeStopsAreCancelled`,
   `Reset_AbortsIfAStopAppearsWhilePromptIsOpen`, `Reset_AbortsIfAnOrderFillsInsteadOfCancelling`.
@@ -50,20 +51,32 @@ items in the [specification](docs/spec.md#changes-from-v5).
 - Code: `NewOcoSuffix` and `ExecuteCreate` in `CopyEngine.OrderMode.cs`, `RunEnable`, `ApplyAdoptionPlan`.
 - Tests: `Order_ReAdoptedBracketGetsUnusedOco`, `Order_NewLegJoinsRelinkedOco`.
 
-**C05 - Part-filled Follower orders ignored the Master's changes** (15). Commit `80ae842`
+**C05 - Part-filled Follower orders ignored the Master's changes** (15). Commits `80ae842`, `0fe5cb8`
 - Was: a change was sent only to Working or Accepted orders, and a part-filled one was skipped silently.
 - Now: price and quantity changes reach part-filled orders. Quantities count what has already filled. If the Master
   cuts its order to no more than the Follower has filled, the rest is cancelled, and flagged if the Follower has too much.
+  An order counts as finished by its own quantity, not by the last one asked for, because a change can be rejected.
 - Code: `ReconcileAll` in `CopyEngine.OrderMode.cs`.
 - Tests: `Order_PartFilledTwinFollowsMasterPrice`, `Order_PartFilledStopKeepsCoveringTheRest`,
-  `Order_MasterShrinksBelowFollowerFill_RestCancelled`.
+  `Order_MasterShrinksBelowFollowerFill_RestCancelled`, `Order_RejectedChangeDoesNotLeaveAnExitBehind`.
 - Watch: assumes NinjaTrader and the broker accept a change to a part-filled order. Not yet confirmed on Sim.
 
-**C06 - Adopting a part-filled Master entry oversized the Follower** (16). Commits `1d3317a`, `63e93dd`
+**C06 - Adopting a part-filled Master entry oversized the Follower** (16). Commits `1d3317a`, `63e93dd`,
+`c21c25a`, `871305b`
 - Was: the Master's full quantity was sent. A Follower already holding 2 of 5 ended with 7.
-- Now: only what the Follower lacks is sent, and later Master changes keep that difference, also after a re-link.
-- Code: `CreateGroup` and `QtyOffset` in `CopyEngine.OrderMode.cs`.
-- Tests: `Order_AdoptPartFilledEntryEndsLikeMaster`, `Order_RelinkedPartAdoptionFollowsMasterQuantity`.
+- Now: only what the Follower lacks is sent, and later Master changes keep that difference. What it lacks is shared out
+  once over all part-filled orders on that side, for adopted and re-linked orders alike. The numbers are read together,
+  after fills and positions have been still for 250 ms. After 3 seconds of nonstop fills it goes on and flags Out of Sync.
+- Code: `PlanShortfalls` in `CopyEngine.Adoption.cs`, `ReadSettledSnapshot` in `CopyEngine.Enable.cs`, `CreateGroup` and
+  `QtyOffset` in `CopyEngine.OrderMode.cs`.
+- Tests: `Order_AdoptPartFilledEntryEndsLikeMaster`, `Order_AdoptTwoPartFilledEntriesEndsLikeMaster`,
+  `Order_RelinkedPartAdoptionFollowsMasterQuantity`, `Order_MasterIncreaseWhileOffIsFollowedAfterRelink`,
+  `Order_RelinkAfterMasterWentFlatKeepsTwinSize`, `Order_RelinkDoesNotSwapSizesBetweenOrders`,
+  `Order_RelinkSkipsAnOrderTheFollowerNoLongerHas`, `Order_FillWhileAdoptingIsNotDropped`,
+  `Order_AdoptWaitsForMasterPositionToCatchUp`, `Order_RelinkWaitsForFollowerPositionToCatchUp`,
+  `Order_NonstopFillsWhileAdoptingAreFlagged`.
+- Watch: turning copying on takes at least 250 ms longer when a Master order is part-filled. If NinjaTrader's position
+  lags a fill by more than that, the quantity can still be wrong.
 
 **C07 - Master orders placed while copying was being turned on were ignored** (17). Commit `a0a38b4`
 - Was: an order placed after the preview was ignored with only a log line.
@@ -91,11 +104,20 @@ items in the [specification](docs/spec.md#changes-from-v5).
 - Tests: `Auto_CancelsManagedExitBeforeFlattening`, `Auto_DoesNotSellTwiceIfExitFillsDuringCancel`,
   `Auto_PartFillDuringCancelDoesNotUseUpAnAttempt`, `Auto_ExitReturnsWhenPositionArrivesBeforeTheFill`.
 
+**C10 - Reversing a Follower left its old stop and target working** (20). Commit `59bd424`
+- Was: RESET and Auto-Correct dealt with a Follower's exit orders only when taking it flat. When turning a long into a
+  short, the old sell stop stayed and could fill later, making the short too large.
+- Now: a reversal is treated like a flatten. RESET asks about those orders, and Auto-Correct cancels them first.
+- Code: `EndsPosition` in `CopyEngine.Helpers.cs`, used in `CopyEngine.Reset.cs` and `CopyEngine.AutoCorrect.cs`.
+- Tests: `Reset_CancelsStopsBeforeReversing`, `Reset_AbortsIfAStopAppearsBeforeReversing`,
+  `Auto_CancelsStopsBeforeReversing`.
+
 ### Other changes
 
 - `ad22f96` An error while enabling no longer leaves the group's accounts locked. Test:
   `Enable_ErrorInPromptReleasesAccounts`. README warns never to run V5 on the same accounts.
 - `dd5d86a` Cleanup after review, no change in behavior. Sim test checklist added.
+- `cebe85e`, `8c20b0a` Simulator can reject changes and delay positions, and runs 24 tests at once.
 - `c41c6dc`, `1c77249` Automated tests against a simulated NinjaTrader.
 - `fdf152c` V5 engine ported, with a daily log file and a temporary Sim-only test window.
 

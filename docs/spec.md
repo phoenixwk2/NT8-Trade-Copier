@@ -77,12 +77,13 @@ Faults in V5 that the add-on fixes. The [change log](../CHANGELOG.md) has the de
 13. **Brackets.** A Follower keeps its bracket when the Master's own bracket ends because one side filled. (C03)
 14. **OCO ids** are never reused after copying is turned off and on. (C04)
 15. **Part-filled Follower orders** follow the Master's price and quantity changes. (C05)
-16. **Adopting a part-filled Master entry** sends only what the Follower lacks. (C06)
+16. **Adopting a part-filled Master entry** sends only what the Follower lacks, and re-linking keeps to the same rule. (C06)
 17. **Master orders placed while copying is being turned on** are mirrored, and a Master fill in that time is
     flagged. (C07)
 18. **Auto-Correct** leaves a Follower's entry alone if it filled before the Master's, and never buys back one that
     exited first. (C08)
 19. **Auto-Correct** cancels the copier's own exits, and confirms it, before flattening. (C09)
+20. **Reversing a Follower** through RESET or Auto-Correct deals with its old exit orders first, as flattening does. (C10)
 
 Two V5 details that are easy to lose in the port:
 
