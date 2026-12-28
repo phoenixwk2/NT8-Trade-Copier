@@ -81,11 +81,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
         }
 
-        private void EnqueueReset(List<LeftoverOrder> cancelFirst)
+        private void EnqueueReset(List<SyncItem> confirmed, List<LeftoverOrder> cancelFirst)
         {
             Enqueue(() =>
             {
-                try { RunReset(cancelFirst); }
+                try { RunReset(confirmed, cancelFirst); }
                 finally { EndResetHold(); }
             });
         }
@@ -147,7 +147,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             {
                 Log("RESET: all followers already match master - refreshing copier state");
                 queued = true;
-                EnqueueReset(cancelFirst);
+                EnqueueReset(plan, cancelFirst);
                 prompts.Inform("All followers already match the master.");
                 return false;
             }
@@ -166,10 +166,17 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             Log("=== RESET: syncing positions ===");
             queued = true;
-            EnqueueReset(cancelFirst);
+            EnqueueReset(plan, cancelFirst);
 
             UpdateStatusAsync();
             return true;
+        }
+
+        // True if every move was in the preview the user confirmed. A confirmed move that is no longer needed is fine.
+        private static bool AllConfirmed(List<SyncItem> needed, List<SyncItem> confirmed)
+        {
+            return needed.All(n => confirmed.Any(c => c.Follower == n.Follower && c.Instrument.FullName == n.Instrument.FullName
+                                                      && c.Current == n.Current && c.Target == n.Target));
         }
 
         // Worker thread
@@ -182,7 +189,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         // Worker thread. Serialized with fill processing, so live copying (if on) resumes
         // cleanly from the new snapshot. Copy on/off state is left as it was.
-        private void RunReset(List<LeftoverOrder> cancelFirst)
+        private void RunReset(List<SyncItem> confirmed, List<LeftoverOrder> cancelFirst)
         {
             if (HasWorkingCopierOrders())
             {
@@ -198,13 +205,27 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 return;
             }
 
+            // Checked before anything is cancelled, so an aborted RESET leaves the Followers' stops alone
+            if (!AllConfirmed(BuildSyncPlan(), confirmed))
+            {
+                AbortReset("positions changed after the preview");
+                return;
+            }
+
             Interlocked.Exchange(ref autoReset, 1);     // RESET starts auto-correct's episode history over
 
             // Cancel unmanaged tagged follower orders first (chosen in the RESET prompt). Never flatten
             // underneath orders that could not be cancelled.
             if (cancelFirst != null && cancelFirst.Count > 0)
             {
-                if (!CancelOrphans(cancelFirst, "RESET: unmanaged order"))
+                int filledBefore = TotalFilled(cancelFirst);
+                bool cancelled = CancelOrphans(cancelFirst, "RESET: unmanaged order");
+                if (TotalFilled(cancelFirst) != filledBefore)
+                {
+                    AbortReset("an order filled while it was being cancelled");
+                    return;
+                }
+                if (!cancelled)
                 {
                     outOfSync = true;
                     Log("RESET aborted: tagged follower orders could not be cancelled");
@@ -229,21 +250,27 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             foreach (KeyValuePair<string, Instrument> kv in insts)
                 states[kv.Key] = ReadFollowerStates(kv.Value);
 
+            List<SyncItem> needed = new List<SyncItem>();
+            foreach (KeyValuePair<string, Instrument> kv in insts)
+            {
+                int net;
+                snap.Net.TryGetValue(kv.Key, out net);
+                foreach (KeyValuePair<Account, FollowerState> fst in states[kv.Key])
+                {
+                    if (fst.Value.Position != ScaleTarget(net))
+                        needed.Add(new SyncItem { Follower = fst.Key, Instrument = kv.Value, Current = fst.Value.Position, Target = ScaleTarget(net) });
+                }
+            }
+            if (!AllConfirmed(needed, confirmed))
+            {
+                AbortReset("positions changed after the preview" + (cancelFirst != null ? " and exit orders were already CANCELLED" : string.Empty));
+                return;
+            }
+
             // Live or held Order Mode orders: only proceed when no position needs to change
             if (HasActiveTwins())
             {
-                bool needsMoves = false;
-                foreach (KeyValuePair<string, Instrument> kv in insts)
-                {
-                    int mn;
-                    snap.Net.TryGetValue(kv.Key, out mn);
-                    int tgt = ScaleTarget(mn);
-                    foreach (KeyValuePair<Account, FollowerState> fst in states[kv.Key])
-                    {
-                        if (fst.Value.Position != tgt) needsMoves = true;
-                    }
-                }
-                if (needsMoves)
+                if (needed.Count > 0)
                 {
                     outOfSync = true;
                     Log("RESET aborted: follower orders still working or held and followers need position changes");

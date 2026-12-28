@@ -305,6 +305,15 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return allDone;
         }
 
+        // No locks held. Compare before and after a cancel: a fill in between means the position is still catching up.
+        private static int TotalFilled(List<LeftoverOrder> orders)
+        {
+            int sum = 0;
+            foreach (LeftoverOrder lo in orders)
+                sum += lo.Order.Filled;
+            return sum;
+        }
+
         // Called from Dispose while Order Mode copying was ON
         private void LogOrderModeShutdownWarning()
         {
