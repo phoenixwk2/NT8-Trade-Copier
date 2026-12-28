@@ -53,6 +53,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public Dictionary<string, Instrument> Instruments = new Dictionary<string, Instrument>();
             public HashSet<string> ExecutionIds = new HashSet<string>();
             public Dictionary<Order, int> OrderFills = new Dictionary<Order, int>();     // Order Mode: filled quantity at the same moment
+            public Dictionary<Order, int> UncopiedFills = new Dictionary<Order, int>();   // Order Mode: part of Net from orders the worker has yet to copy
             public bool Stable;
         }
 

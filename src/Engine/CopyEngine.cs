@@ -75,6 +75,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         // Order Mode bookkeeping - guarded by syncLock
         private readonly Dictionary<Order, MirrorGroup> groups = new Dictionary<Order, MirrorGroup>();      // master order -> mirror group
         private readonly Dictionary<Order, MirrorTwin> twinByOrder = new Dictionary<Order, MirrorTwin>();   // follower order -> twin
+        private readonly System.Collections.Concurrent.ConcurrentDictionary<Order, bool> queuedOrders
+            = new System.Collections.Concurrent.ConcurrentDictionary<Order, bool>();                         // master orders whose events still wait for the worker
+        private readonly Dictionary<Order, int> uncopiedFills = new Dictionary<Order, int>();               // master order not copied yet -> fills already in masterNet
         private readonly HashSet<Order> ignoredMasterOrders = new HashSet<Order>();                         // master orders working at Enable
         private int reconcileQueued;
         private readonly Dictionary<string, DateTime> ocoFills = new Dictionary<string, DateTime>();       // follower OCO id -> when a member filled
@@ -215,6 +218,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         // Inside syncLock
         private void ClearHistoryLocked()
         {
+            uncopiedFills.Clear();
             processedExecutions.Clear();
             slipStats.Clear();
             ocoFills.Clear();

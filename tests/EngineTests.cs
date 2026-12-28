@@ -596,6 +596,76 @@ namespace TradeCopier.Tests
             }
         }
 
+        // Runs the action on another thread once the worker is waiting for fills to settle
+        private static void WhileAdopting(Bench b, Action action)
+        {
+            b.Engine = b.NewEngine(b.Settings);
+            int started = 0;
+            b.Engine.StatusChanged += () =>
+            {
+                if (b.Engine.GetStatus().Enabling && Interlocked.Exchange(ref started, 1) == 0)
+                    Task.Run(() => { Thread.Sleep(100); action(); });
+            };
+        }
+
+        public static void Order_MasterExitWhileAdoptingIsNotCopiedAsAnEntry()
+        {
+            foreach (int held in new[] { 0, 2, 5 })
+                using (Bench b = OrderBench(1))
+                {
+                    b.SetPosition(b.M, 3);
+                    Order o = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990);
+                    b.Fill(o, 2); b.SetPosition(b.F[0], held);
+                    WhileAdopting(b, () => b.Place(b.M, OrderAction.Sell, 5, settle: false));
+                    b.Enable();
+                    b.Eq(0, b.M.Net(b.Es), "master"); b.Nets("flat like the master, held " + held, 0);
+                    b.Fill(o); b.Fill(b.F[0].LiveOrders.Single()); b.Nets("same as master", 3);
+                }
+        }
+
+        public static void Order_MasterEntryWhileAdoptingIsNotCountedTwice()
+        {
+            foreach (int held in new[] { 0, 2 })
+                using (Bench b = OrderBench(1))
+                {
+                    b.Settings.MaxPositionPerAccount = 50;
+                    Order o = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990);
+                    b.Fill(o, 2); b.SetPosition(b.F[0], held);
+                    WhileAdopting(b, () => b.Place(b.M, OrderAction.Buy, 3, settle: false));
+                    b.Enable();
+                    b.Fill(o); b.Fill(b.F[0].LiveOrders.Single()); b.Nets("same as master, held " + held, 8);
+                }
+        }
+
+        public static void Order_RoundTripWhileAdoptingIsClassedInOrder()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                Order o = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990);
+                b.Fill(o, 2);
+                WhileAdopting(b, () => { b.Place(b.M, OrderAction.Buy, 3, settle: false); b.Place(b.M, OrderAction.Sell, 3, settle: false); });
+                b.Enable();
+                b.True(b.Log.Contains("ENTRY (master Long 2)\n") && b.Log.Contains("EXIT (master Long 5)"), "buy is an entry, sell is an exit");
+            }
+        }
+
+        public static void Order_MasterExitDuringResetIsNotCopiedAsAnEntry()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.SetPosition(b.M, 5); b.Enable();
+                Order left = b.Place(b.F[0], OrderAction.Buy, 1, OrderType.Limit, 4980, name: "TCA_O_gone");
+                b.F[0].IgnoreCancels = true;
+                b.Engine.Reset(b);
+                b.Until(() => b.F[0].Cancels > 0, "cancel");
+                Order exit = b.Place(b.M, OrderAction.Sell, 5, settle: false);
+                b.Until(() => b.M.Net(b.Es) == 0, "the exit");
+                b.Market.Post(() => b.Market.DoCancel(left));
+                b.Until(() => b.Log.Contains("order(s) submitted ===") || b.Log.Contains("RESET aborted"), "RESET to end"); b.Settle();
+                b.Nets("flat like the master", 0);
+            }
+        }
+
         public static void Order_TurnedOffWhileOrphansAreCancelled()
         {
             using (Bench b = OrderBench(1))

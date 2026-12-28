@@ -130,12 +130,23 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             ev.Oco = o.Oco;
             ev.OrderId = o.OrderId;
 
+            if (StartsCopying(ev.State))
+                queuedOrders[o] = true;
             Enqueue(() => ProcessMasterOrderEvent(ev));
+        }
+
+        // States in which a master order not seen before is copied
+        private static bool StartsCopying(OrderState s)
+        {
+            return s == OrderState.Submitted || s == OrderState.Accepted || s == OrderState.Working || s == OrderState.TriggerPending;
         }
 
         // Worker thread
         private void ProcessMasterOrderEvent(MasterOrderEvent ev)
         {
+            bool unused;
+            queuedOrders.TryRemove(ev.Order, out unused);
+
             MirrorGroup g = null;
             bool ignored = false;
 
@@ -168,8 +179,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             if (g == null)
             {
-                if (ev.State == OrderState.Submitted || ev.State == OrderState.Accepted
-                    || ev.State == OrderState.Working || ev.State == OrderState.TriggerPending)
+                if (StartsCopying(ev.State))
                     CreateGroup(ev, null, false, null);
                 return;
             }
@@ -219,6 +229,12 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (groups.ContainsKey(ev.Order)) return;
 
                 int masterPos = GetMasterNet(ev.Instrument.FullName);
+                if (shortfall == null)
+                {
+                    // Placed while a snapshot was read: judge it by the position before its own fills and those of later orders
+                    masterPos -= UncopiedNet(uncopiedFills, ev.Instrument);
+                    uncopiedFills.Remove(ev.Order);
+                }
                 bool isExit = dir * masterPos < 0;
 
                 g.MasterId = ev.OrderId;

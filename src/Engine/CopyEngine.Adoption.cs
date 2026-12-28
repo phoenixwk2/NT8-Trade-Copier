@@ -211,6 +211,31 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return ev;
         }
 
+        // A follower's position once the fills of master orders still waiting to be copied have reached it too.
+        // Exits only reduce what the follower holds, as in CreateGroup.
+        private int PositionOnceCopied(int pos, Instrument inst, MasterSnapshot snap)
+        {
+            int master;
+            snap.Net.TryGetValue(inst.FullName, out master);
+            master -= UncopiedNet(snap.UncopiedFills, inst);
+            foreach (KeyValuePair<Order, int> kv in snap.UncopiedFills)
+            {
+                if (kv.Key.Instrument.FullName != inst.FullName) continue;
+                int dir = DirOf(kv.Key.OrderAction);
+                int qty = ScaleOrderQty(kv.Value);
+                if (dir * master < 0)
+                    qty = pos * dir < 0 ? Math.Min(qty, Math.Abs(pos)) : 0;
+                pos += dir * qty;
+                master += dir * kv.Value;
+            }
+            return pos;
+        }
+
+        private static int UncopiedNet(Dictionary<Order, int> uncopied, Instrument inst)
+        {
+            return uncopied.Where(kv => kv.Key.Instrument.FullName == inst.FullName).Sum(kv => DirOf(kv.Key.OrderAction) * kv.Value);
+        }
+
         // Worker thread, no locks held. For each working master entry that has already filled in part: how much of that
         // part each follower still lacks (master order -> follower name -> quantity). A follower's total shortfall is
         // shared out once over all entries on that side, so two entries never make up the same contracts.
@@ -231,7 +256,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                 foreach (Account f in followerAccounts)
                 {
-                    int lacking = target - ap.FollowerPos[FollowerKey(f, inst)] * dir;
+                    int lacking = target - PositionOnceCopied(ap.FollowerPos[FollowerKey(f, inst)], inst, snap) * dir;
                     foreach (AdoptItem item in side)
                     {
                         Order own;

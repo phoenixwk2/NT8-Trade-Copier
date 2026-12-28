@@ -81,6 +81,7 @@ namespace NinjaTrader.Cbi
 
     public class Execution
     {
+        public Order Order;
         public Account Account;
         public Instrument Instrument;
         public string ExecutionId;
@@ -265,7 +266,7 @@ namespace NinjaTrader.Cbi
             o.AverageFillPrice = (o.AverageFillPrice * o.Filled + price * qty) / (o.Filled + qty);
             o.Filled += qty;
             bool done = o.Filled >= o.Quantity;
-            Execution x = new Execution { Account = a, Instrument = o.Instrument, ExecutionId = Guid.NewGuid().ToString("N"),
+            Execution x = new Execution { Order = o, Account = a, Instrument = o.Instrument, ExecutionId = Guid.NewGuid().ToString("N"),
                 MarketPosition = o.Dir > 0 ? MarketPosition.Long : MarketPosition.Short, Quantity = qty, Price = price };
             if (done) End(o, OrderState.Filled); else a.Raise(o, OrderState.PartFilled);
             if (a.FillLagMs > 0) Thread.Sleep(a.FillLagMs);

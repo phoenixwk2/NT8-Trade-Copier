@@ -212,9 +212,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             {
                 if (gen == copyGeneration && !terminated)
                 {
+                    groups.Clear();
                     ApplyMasterSnapshot(snap);
                     commanded.Clear();
-                    groups.Clear();
                     twinByOrder.Clear();
                     ignoredMasterOrders.Clear();
                     ocoSuffix.Clear();
@@ -295,9 +295,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             for (int attempt = 0; attempt < SnapshotRetries; attempt++)
             {
-                HashSet<string> before = ReadMasterExecutionIds();
+                HashSet<string> before = ReadMasterExecutionIds(null);
                 snap = ReadMasterPositions();
-                HashSet<string> after = ReadMasterExecutionIds();
+                HashSet<string> after = ReadMasterExecutionIds(snap.UncopiedFills);
                 snap.ExecutionIds = after;
 
                 if (before.SetEquals(after))
@@ -323,6 +323,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             while (true)
             {
                 MasterSnapshot snap = ReadMasterSnapshot();
+                foreach (Order o in ap.Seen)
+                    snap.UncopiedFills.Remove(o);       // adopted or ignored with the plan
                 ap.FollowerPos.Clear();
                 ap.FollowerFills.Clear();
 
@@ -398,15 +400,30 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return snap;
         }
 
-        private HashSet<string> ReadMasterExecutionIds()
+        // uncopied (optional) receives the fills of orders whose events are still waiting for this thread
+        private HashSet<string> ReadMasterExecutionIds(Dictionary<Order, int> uncopied)
         {
             HashSet<string> ids = new HashSet<string>();
+            List<Execution> fills = new List<Execution>();
             lock (masterAccount.Executions)
             {
                 foreach (Execution ex in masterAccount.Executions)
                 {
-                    if (!string.IsNullOrEmpty(ex.ExecutionId))
-                        ids.Add(ex.ExecutionId);
+                    if (!string.IsNullOrEmpty(ex.ExecutionId) && ids.Add(ex.ExecutionId))
+                        fills.Add(ex);
+                }
+            }
+
+            // Outside the lock: reading an execution's order may take locks of NinjaTrader's own
+            if (uncopied != null && !queuedOrders.IsEmpty)
+            {
+                foreach (Execution ex in fills)
+                {
+                    Order o = ex.Order;
+                    if (o == null || !queuedOrders.ContainsKey(o)) continue;
+                    int filled;
+                    uncopied.TryGetValue(o, out filled);
+                    uncopied[o] = filled + ex.Quantity;
                 }
             }
             return ids;
@@ -418,6 +435,13 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             masterNet.Clear();
             foreach (KeyValuePair<string, int> kv in snap.Net)
                 masterNet[kv.Key] = kv.Value;
+
+            uncopiedFills.Clear();
+            foreach (KeyValuePair<Order, int> kv in snap.UncopiedFills)
+            {
+                if (!groups.ContainsKey(kv.Key))
+                    uncopiedFills[kv.Key] = kv.Value;
+            }
 
             DateTime now = DateTime.Now;
             foreach (string id in snap.ExecutionIds)
