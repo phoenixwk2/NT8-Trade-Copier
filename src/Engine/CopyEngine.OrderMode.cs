@@ -206,7 +206,6 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 int masterPos = GetMasterNet(ev.Instrument.FullName);
                 bool isExit = dir * masterPos < 0;
 
-                g.MasterOrder = ev.Order;
                 g.MasterId = ev.OrderId;
                 g.Instrument = ev.Instrument;
                 g.TickSize = tick;

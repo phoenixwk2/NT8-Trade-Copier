@@ -53,7 +53,7 @@ namespace TradeCopier.Tests
         public CopyEngine NewEngine(CopyGroupSettings s)
         {
             CopyEngine e = new CopyEngine(s, line => { lock (log) log.Add(line); });
-            LockRule.Locks[typeof(CopyEngine).GetField("syncLock", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(e)] = true;
+            LockRule.Locks[Private(e, "syncLock")] = true;
             engines.Add(e);
             return e;
         }
@@ -119,9 +119,14 @@ namespace TradeCopier.Tests
             }
         }
 
+        private static object Private(CopyEngine e, string field)
+        {
+            return typeof(CopyEngine).GetField(field, BindingFlags.NonPublic | BindingFlags.Instance).GetValue(e);
+        }
+
         private static bool WorkerBusy(CopyEngine e)
         {
-            object q = typeof(CopyEngine).GetField("jobQueue", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(e);
+            object q = Private(e, "jobQueue");
             return (int)q.GetType().GetProperty("Count").GetValue(q) > 0;
         }
 
@@ -144,7 +149,7 @@ namespace TradeCopier.Tests
 
         private PromptAnswer Answer(string caption, string text)
         {
-            True(!Monitor.IsEntered(typeof(CopyEngine).GetField("syncLock", BindingFlags.NonPublic | BindingFlags.Instance).GetValue(Engine)), "prompt with lock held");
+            True(!Monitor.IsEntered(Private(Engine, "syncLock")), "prompt with lock held");
             Prompts.Add(caption + ": " + text);
             Action during = OnPrompt;
             OnPrompt = null;

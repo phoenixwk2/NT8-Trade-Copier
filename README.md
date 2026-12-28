@@ -42,6 +42,17 @@ The result is `src/bin/Release/TradeCopier.dll`.
 
 So far it has only been built with `dotnet build` (SDK 10.0.405) and the extra properties, not in Visual Studio.
 
+## Test
+
+The automated tests run the real engine against a simulated NinjaTrader, so they need neither NinjaTrader nor an
+account. Every test must pass before a merge.
+
+```powershell
+dotnet run --project tests/TradeCopier.Tests.csproj -c Release
+```
+
+They cannot prove how NinjaTrader itself behaves. For that, follow the [Sim test checklist](docs/test-checklist.md).
+
 ## Install or update
 
 1. Close NinjaTrader.
@@ -57,5 +68,5 @@ Checked on NinjaTrader 8.1.9.1, 2026-12-27.
 | Question | Answer |
 |---|---|
 | Does NinjaTrader find the DLL in `bin\Custom`, or must it be imported? | It finds it at startup. No import and no change to the NinjaScript references is needed. The menu item then appears under Control Center > New. NinjaTrader asks to authorize a new add-on and saves the answer in `Config.xml` under the class name, `TradeCopierAddOn`, with the DLL's modified time. |
-| Which NinjaTrader DLLs must it reference? | `NinjaTrader.Core.dll` (`AddOnBase`) and `NinjaTrader.Gui.dll` (`ControlCenter`, `NTMenuItem`). The build fails without either, and no others are needed for this step. WPF also needs `PresentationCore`, `PresentationFramework` and `WindowsBase` from the .NET Framework. |
+| Which NinjaTrader DLLs must it reference? | `NinjaTrader.Core.dll` (`AddOnBase`) and `NinjaTrader.Gui.dll` (`ControlCenter`, `NTMenuItem`). The build fails without either, and no others are needed for this step. WPF also needs `PresentationCore`, `PresentationFramework` and `WindowsBase` from the .NET Framework, and `System.Xaml` once the add-on has a window of its own. |
 | What does updating the DLL require? | NinjaTrader must be closed. While it runs it locks the file, and copying over it fails with "Device or resource busy". Copying the new DLL over the old one and restarting is enough: 0.1.1 replaced 0.1.0 this way. NinjaTrader asked for authorization again after the update, and the saved time changed to the new DLL's. |

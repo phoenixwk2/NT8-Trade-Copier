@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
-using System.Linq;
 using System.Threading;
 using NinjaTrader.Cbi;
 
@@ -36,7 +35,6 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private const int SnapshotRetries = 5;
         private const int SnapshotRetryDelayMs = 50;
 
-        private const int ModeExecution = 0;
         private const int ModeOrder = 1;
 
         private const int ActCreate = 0;

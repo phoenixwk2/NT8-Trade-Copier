@@ -93,7 +93,6 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         // One master order and its per-follower twins
         private class MirrorGroup
         {
-            public Order MasterOrder;
             public string MasterId;
             public Instrument Instrument;
             public double TickSize;

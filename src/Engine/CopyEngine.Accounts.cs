@@ -16,6 +16,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public Account Master;
             public List<Account> Followers = new List<Account>();
             public List<string> Missing = new List<string>();
+
+            public IEnumerable<Account> All { get { return new[] { Master }.Concat(Followers); } }
         }
 
         // Accounts are looked up when needed, because the add-on loads before any connection exists
@@ -122,7 +124,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         // The first account with working orders from the V5 indicator, or null. No locks held.
         private static string FindAccountWithV5Orders(ResolvedAccounts r)
         {
-            foreach (Account acc in new[] { r.Master }.Concat(r.Followers))
+            foreach (Account acc in r.All)
             {
                 lock (acc.Orders)
                 {
@@ -161,7 +163,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             conflict = null;
             lock (claimsLock)
             {
-                foreach (string name in new[] { r.Master.Name }.Concat(r.Followers.Select(f => f.Name)))
+                foreach (string name in r.All.Select(a => a.Name))
                 {
                     CopyEngine owner = AccountClaims.GetOrAdd(name, this);
                     if (owner != this)
