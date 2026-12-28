@@ -27,3 +27,53 @@ NinjaTrader*.dll
 
 # Machine-specific build settings
 *.local.props
+
+# Images, documents and media: local reference only. To publish one on purpose, use git add -f.
+# Images
+*.png
+*.jpg
+*.jpeg
+*.jfif
+*.gif
+*.bmp
+*.tif
+*.tiff
+*.webp
+*.avif
+*.heic
+*.heif
+*.svg
+*.ico
+# Design files
+*.psd
+*.ai
+*.fig
+*.sketch
+*.xd
+# Documents
+*.pdf
+*.doc
+*.docx
+*.ppt
+*.pptx
+*.xls
+*.xlsx
+# Video
+*.mp4
+*.m4v
+*.mov
+*.avi
+*.mkv
+*.webm
+*.wmv
+# Audio
+*.mp3
+*.wav
+*.m4a
+*.aac
+*.flac
+*.ogg
+# Archives
+*.zip
+*.7z
+*.rar
