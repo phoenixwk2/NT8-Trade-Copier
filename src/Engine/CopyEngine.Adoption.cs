@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Threading;
 using NinjaTrader.Cbi;
@@ -230,7 +231,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (ap.RelinkedMasters > 0)
                 Log("RE-LINK: " + ap.RelinkedOrders + " follower order(s) re-linked to " + ap.RelinkedMasters + " working master order(s)");
 
-            foreach (AdoptItem item in ap.Adopt)
+            // Re-links first: a new leg of the same bracket must join the OCO id its sibling already carries
+            foreach (AdoptItem item in ap.Adopt.OrderByDescending(i => i.RelinkMode))
                 CreateGroup(EventFromOrder(item.Master), item.Relink, item.RelinkMode);
 
             ReconcileAll();

@@ -75,6 +75,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private int reconcileQueued;
         private readonly Dictionary<string, DateTime> ocoFills = new Dictionary<string, DateTime>();       // follower OCO id -> when a member filled
         private readonly Dictionary<string, DateTime> masterOcoFills = new Dictionary<string, DateTime>(); // master OCO id -> when a member filled
+        private string ocoSessionSuffix = string.Empty;                                                     // new at every enable: ids sent before may be spent
         private readonly Dictionary<string, string> ocoSuffix = new Dictionary<string, string>();          // master OCO|follower -> suffix of the follower OCO id in use (NinjaTrader never lets an OCO id be reused)
         private System.Threading.Timer reconcileTimer;                                                      // delayed reconcile for throttled modifies
 

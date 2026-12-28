@@ -30,6 +30,12 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return OrderNamePrefix + "_C_" + tail + "_" + f.Name + (suffix ?? string.Empty);
         }
 
+        // Unique in time (milliseconds, in hex to keep the id short)
+        private static string NewOcoSuffix()
+        {
+            return "_" + (DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond).ToString("x");
+        }
+
         private void OnReconcileTimer(object state)
         {
             if (!terminated)
@@ -726,10 +732,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 string ocoKey = g.MasterOco + "|" + tw.Account.Name;
                 lock (syncLock)
                 {
-                    if (!ocoSuffix.TryGetValue(ocoKey, out ocoSfx)) ocoSfx = string.Empty;
+                    if (!ocoSuffix.TryGetValue(ocoKey, out ocoSfx)) ocoSfx = ocoSessionSuffix;
                     if (tw.OcoUsedSuffix != null && tw.OcoUsedSuffix == ocoSfx)
                     {
-                        ocoSfx = "_" + DateTime.UtcNow.ToString("HHmmssfff", System.Globalization.CultureInfo.InvariantCulture);
+                        ocoSfx = NewOcoSuffix();
                         ocoSuffix[ocoKey] = ocoSfx;
                     }
                 }

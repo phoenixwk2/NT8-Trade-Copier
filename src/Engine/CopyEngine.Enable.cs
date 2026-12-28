@@ -195,6 +195,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     groups.Clear();
                     twinByOrder.Clear();
                     ignoredMasterOrders.Clear();
+                    ocoSuffix.Clear();
+                    ocoSessionSuffix = NewOcoSuffix();
                     if (ap != null)
                     {
                         foreach (Order o in ap.Ignore)
