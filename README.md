@@ -3,8 +3,13 @@
 A NinjaTrader 8 add-on that copies trading from one account to others. See the [specification](docs/spec.md) and the
 [glossary](GLOSSARY.md).
 
-**Status:** build step 1, the load test. The add-on only adds Control Center > New > Trade Copier. Clicking it does
-nothing yet, and nothing is copied.
+**Status:** build step 2, the copy engine. Control Center > New > Trade Copier opens a temporary test window with two
+Copy Groups. **It sends orders.** The window lists simulation accounts only. Use it on Sim until the whole acceptance
+checklist passes.
+
+> **Never run the Simple Trade Copier V5 indicator and this add-on on the same accounts.** Every trade would be copied
+> twice. The add-on refuses to start while V5 has working orders on a group's accounts, but it cannot see a V5 that is
+> loaded and idle, and V5 does not check for the add-on at all.
 
 ## Build
 

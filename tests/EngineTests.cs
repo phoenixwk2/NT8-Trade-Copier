@@ -509,6 +509,20 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Enable_ErrorInPromptReleasesAccounts()
+        {
+            using (Bench b = new Bench(1))
+            {
+                b.SetPosition(b.F[0], 1);
+                b.Engine = b.NewEngine(b.Settings);
+                b.OnPrompt = () => { throw new InvalidOperationException("window closed"); };
+                try { b.Engine.ToggleCopying(b); b.True(false, "the error should reach the caller"); }
+                catch (InvalidOperationException) { }
+                CopyEngine e2 = b.NewEngine(b.Settings); e2.ToggleCopying(b); b.Settle();
+                b.True(e2.GetStatus().Copying, "another group can use the accounts");
+            }
+        }
+
         public static void Settings_LockedWhileCopying()
         {
             using (Bench b = new Bench(1))

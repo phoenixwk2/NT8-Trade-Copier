@@ -75,11 +75,23 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 return;
             }
 
+            // Whatever stops the enable, an error included, must not leave the accounts claimed
+            bool queued = false;
+            try { queued = PreviewEnable(prompts, found, orderMode); }
+            finally
+            {
+                if (!queued)
+                    ReleaseClaims();
+            }
+        }
+
+        // Returns true if the enable was handed to the worker
+        private bool PreviewEnable(ICopyPrompts prompts, ResolvedAccounts found, bool orderMode)
+        {
             if (HasWorkingCopierOrders())
             {
-                ReleaseClaims();
                 Warn(prompts, "Copier orders from a previous session are still working. Wait for them to finish, then try again.");
-                return;
+                return false;
             }
 
             CommitAccounts(found);
@@ -101,8 +113,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (!prompts.Confirm(msg, "Trade Copier - Followers Out Of Sync"))
                 {
                     Log("Enable cancelled at the out-of-sync prompt");
-                    ReleaseClaims();
-                    return;
+                    return false;
                 }
             }
 
@@ -163,6 +174,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             bool mismatch = plan.Count > 0;
             Enqueue(() => RunEnable(gen, mismatch, adoptFresh, cancelOrphans));
+            return true;
         }
 
         // Worker thread. Snapshot and enable are serialized with fill processing.
