@@ -666,6 +666,30 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Order_IgnoredOrderChangedDuringResetIsNotCountedAgain()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                Order ignored = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990);
+                b.Answers["Already Working"] = PromptAnswer.No;
+                b.Enable();
+                b.Fill(ignored, 2);
+                Order left = b.Place(b.F[0], OrderAction.Buy, 1, OrderType.Limit, 4980, name: "TCA_O_gone");
+                b.F[0].IgnoreCancels = true;
+                b.Engine.Reset(b);
+                b.Until(() => b.F[0].Cancels > 0, "cancel");
+                // NinjaTrader may report a part-filled order as Accepted again when it is changed
+                b.Market.Post(() => b.M.Raise(ignored, OrderState.Accepted));
+                b.Until(() => b.Market.Idle, "the event");
+                b.Market.Post(() => b.Market.DoCancel(left));
+                b.Until(() => b.Log.Contains("order(s) submitted ===") || b.Log.Contains("RESET aborted"), "RESET to end"); b.Settle();
+                b.Nets("synced", 2);
+                b.SetPosition(b.F[0], 0);       // the follower is already out
+                b.Place(b.M, OrderAction.Sell, 2);
+                b.Nets("the master's exit opens nothing", 0);
+            }
+        }
+
         public static void Order_TurnedOffWhileOrphansAreCancelled()
         {
             using (Bench b = OrderBench(1))

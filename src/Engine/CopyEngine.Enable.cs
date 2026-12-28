@@ -441,7 +441,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             uncopiedFills.Clear();
             foreach (KeyValuePair<Order, int> kv in snap.UncopiedFills)
             {
-                if (!groups.ContainsKey(kv.Key))
+                if (!groups.ContainsKey(kv.Key) && !ignoredMasterOrders.Contains(kv.Key))    // neither gets copied anew
                     uncopiedFills[kv.Key] = kv.Value;
             }
 
