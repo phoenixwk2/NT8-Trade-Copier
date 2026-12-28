@@ -374,6 +374,19 @@ namespace TradeCopier.Tests
                 }
         }
 
+        public static void Order_RelinkedPartAdoptionFollowsMasterQuantity()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                Order o = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990); b.Fill(o, 2); b.SetPosition(b.F[0], 2);
+                b.Enable(); b.Disable(); b.Enable();
+                Order twin = b.F[0].LiveOrders.Single();
+                b.Modify(o, 4, 4990, 0); b.Until(() => twin.Quantity == 2, "master 4 = 2 held + 2", 1500);
+                Thread.Sleep(300);
+                b.Modify(o, 6, 4990, 0); b.Until(() => twin.Quantity == 4, "master 6 = 2 held + 4", 1500);
+            }
+        }
+
         public static void Order_PlacedWhileEnablingIsMirrored()
         {
             using (Bench b = OrderBench(1))
@@ -816,6 +829,17 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Reset_AbortsIfAStopAppearsWhilePromptIsOpen()
+        {
+            using (Bench b = new Bench(1))
+            {
+                b.SetPosition(b.F[0], 1);
+                b.Engine = b.NewEngine(b.Settings);
+                b.OnPrompt = () => b.Place(b.F[0], OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, name: "Stop1");
+                b.Reset(); b.Nets("not flattened under a new stop", 1); b.True(b.OutOfSync, "flagged");
+            }
+        }
+
         public static void Reset_AbortHappensBeforeStopsAreCancelled()
         {
             using (Bench b = new Bench(2))
@@ -971,6 +995,41 @@ namespace TradeCopier.Tests
                 b.Until(() => b.F[0].LiveOrders.Any(o => o.Name == "TCA_AUTO"), "flatten", 11000);
                 b.True(!twin.Live, "exit cancelled first");
                 b.Fill(b.F[0].LiveOrders.Single()); b.Nets("flat, not reversed", 0);
+            }
+        }
+
+        public static void Auto_ExitReturnsWhenPositionArrivesBeforeTheFill()
+        {
+            using (Bench b = AutoOrderBench())
+            {
+                b.Settings.CorrectMissedEntries = true;
+                b.Enable();
+                b.Place(b.M, OrderAction.Buy, 1);
+                b.Place(b.M, OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980);
+                b.F[0].HoldMarketOrders = true;
+                b.SetPosition(b.F[0], 0);
+                b.Until(() => b.F[0].LiveOrders.Any(o => o.Name == "TCA_AUTO"), "correction", 11000);
+                Order auto = b.F[0].LiveOrders.Single(o => o.Name == "TCA_AUTO");
+                b.SetPosition(b.F[0], 1);
+                b.Market.Post(() => { auto.Filled = 1; b.F[0].Raise(auto, OrderState.Filled); });
+                b.Until(() => b.F[0].LiveOrders.Any(o => o.OrderType == OrderType.StopMarket), "stop to be placed", 2000);
+            }
+        }
+
+        public static void Auto_PartFillDuringCancelDoesNotUseUpAnAttempt()
+        {
+            using (Bench b = AutoOrderBench())
+            {
+                b.Settings.AutoCorrectMaxAttempts = 1;
+                b.Enable();
+                b.Place(b.M, OrderAction.Buy, 2);
+                Order exit = b.Place(b.M, OrderAction.Sell, 2, OrderType.Limit, 5010);
+                Order twin = b.F[0].LiveOrders.Single();
+                b.F[0].IgnoreCancels = true;
+                b.Fill(exit);
+                b.Until(() => b.F[0].Cancels > 0, "cancel", 11000);
+                b.Market.Post(() => { b.Market.DoFill(twin, 1, 5010); b.Market.DoCancel(twin); });
+                b.Until(() => b.F[0].Net(b.Es) == 0, "the rest to be flattened", 12000);
             }
         }
 
