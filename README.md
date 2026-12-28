@@ -1,0 +1,56 @@
+# Trade Copier
+
+A NinjaTrader 8 add-on that copies trading from one account to others. See the [specification](docs/spec.md) and the
+[glossary](GLOSSARY.md).
+
+**Status:** build step 1, the load test. The add-on only adds Control Center > New > Trade Copier. Clicking it does
+nothing yet, and nothing is copied.
+
+## Build
+
+Create `src/TradeCopier.local.props`, which git ignores, with the folder NinjaTrader is installed in:
+
+```xml
+<Project>
+  <PropertyGroup>
+    <NinjaTraderFolder>C:\Program Files\NinjaTrader 8</NinjaTraderFolder>
+  </PropertyGroup>
+</Project>
+```
+
+The .NET Framework 4.8 targeting pack is needed too. On a PC without it, these extra properties in the same file compile
+against the copy of the framework in Windows:
+
+```xml
+<AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
+<FrameworkPathOverride>$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319</FrameworkPathOverride>
+<AssemblySearchPaths>{HintPathFromItem};$(FrameworkPathOverride);$(FrameworkPathOverride)\WPF</AssemblySearchPaths>
+```
+
+Then build in Visual Studio, or run:
+
+```powershell
+dotnet build src/TradeCopier.csproj -c Release
+```
+
+The result is `src/bin/Release/TradeCopier.dll`.
+
+So far it has only been built with `dotnet build` (SDK 10.0.405) and the extra properties, not in Visual Studio.
+
+## Install or update
+
+1. Close NinjaTrader.
+2. Copy `TradeCopier.dll` into `Documents\NinjaTrader 8\bin\Custom`.
+3. Start NinjaTrader. If it asks whether to authorize the add-on, answer yes. Expect this after updates too.
+
+The Log tab then shows `Vendor assembly 'TradeCopier' version='...' loaded.`
+
+## Load test answers
+
+Checked on NinjaTrader 8.1.9.1, 2026-12-27.
+
+| Question | Answer |
+|---|---|
+| Does NinjaTrader find the DLL in `bin\Custom`, or must it be imported? | It finds it at startup. No import and no change to the NinjaScript references is needed. The menu item then appears under Control Center > New. NinjaTrader asks to authorize a new add-on and saves the answer in `Config.xml` under the class name, `TradeCopierAddOn`, with the DLL's modified time. |
+| Which NinjaTrader DLLs must it reference? | `NinjaTrader.Core.dll` (`AddOnBase`) and `NinjaTrader.Gui.dll` (`ControlCenter`, `NTMenuItem`). The build fails without either, and no others are needed for this step. WPF also needs `PresentationCore`, `PresentationFramework` and `WindowsBase` from the .NET Framework. |
+| What does updating the DLL require? | NinjaTrader must be closed. While it runs it locks the file, and copying over it fails with "Device or resource busy". Copying the new DLL over the old one and restarting is enough: 0.1.1 replaced 0.1.0 this way. NinjaTrader asked for authorization again after the update, and the saved time changed to the new DLL's. |
