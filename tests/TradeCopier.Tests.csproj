@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Runs the real engine source against FakeNinjaTrader.cs. Needs no NinjaTrader. -->
+  <Import Project="..\src\TradeCopier.local.props" Condition="Exists('..\src\TradeCopier.local.props')" />
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net48</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <RootNamespace>TradeCopier.Tests</RootNamespace>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\src\Engine\*.cs" LinkBase="Engine" />
+    <Compile Include="..\src\FileLog.cs" Link="FileLog.cs" />
+  </ItemGroup>
+
+</Project>
