@@ -1,0 +1,104 @@
+# Change log
+
+Every change to how the add-on behaves, newest version first, so that a later problem can be traced to a change and
+that change undone.
+
+- Each behavior change has a number (C01, C02...). Its commits have the number in their subject, so
+  `git log --oneline --grep C05` lists them.
+- To undo one, run `git revert` on its commits, newest first, then run all tests. Its own tests will fail, which is
+  expected: revert or remove them too, and record the rollback here.
+- A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
+- The commits named here are on `feat/engine`.
+
+## 0.2.0 - 2026-12-27 - copy engine (not yet run in NinjaTrader)
+
+### Faults inherited from V5, fixed on purpose
+
+These differ from V5. All were reproduced in the simulated NinjaTrader before being fixed. Numbers in brackets are the
+items in the [specification](docs/spec.md#changes-from-v5).
+
+**C01 - RESET while the Master is disconnected** (11). Commit `8bda0c4`
+- Was: RESET ran. If NinjaTrader reported no positions, it would flatten every Follower.
+- Now: refused, and checked again by the worker before anything is sent.
+- Code: `CopyEngine.Reset.cs`, `IsConnected` in `CopyEngine.Helpers.cs`.
+- Tests: `Reset_RefusedWhileMasterDisconnected`, `Reset_AbortsIfMasterDisconnectsWhilePromptIsOpen`.
+- Watch: a Master whose connection NinjaTrader never reports as Connected cannot be RESET.
+
+**C02 - RESET sent moves that were not confirmed** (12). Commits `5787b0a`, `d821dac`
+- Was: positions were read again after the prompt and acted on, whatever had been shown. Stops found before the prompt
+  were the only ones cancelled.
+- Now: RESET aborts and flags Out of Sync if positions changed, a new exit order appeared, or an order filled while it
+  was being cancelled. Except for that last case, it aborts before cancelling anything where it can.
+- Code: `CopyEngine.Reset.cs`, `TotalFilled` in `CopyEngine.Adoption.cs`.
+- Tests: `Reset_AbortsIfPositionsChangeWhilePromptIsOpen`, `Reset_AbortHappensBeforeStopsAreCancelled`,
+  `Reset_AbortsIfAStopAppearsWhilePromptIsOpen`, `Reset_AbortsIfAnOrderFillsInsteadOfCancelling`.
+- Watch: RESET aborts more often while the Master is trading. Press it again once things are quiet.
+
+**C03 - Follower lost its bracket when the Master exited first** (13). Commit `337b318`
+- Was: the Master's target filled, OCO cancelled its stop, and the copier cancelled the Follower's stop. OCO then took
+  the Follower's target as well, leaving it in the position with no protection.
+- Now: when a Master exit is cancelled because its OCO sibling filled, the Follower's bracket keeps working. Cancelling
+  a bracket by hand still cancels the Follower's. OCO entry pairs behave as in V5.
+- Code: `CancelledBySibling` and `UpdateGroup` in `CopyEngine.OrderMode.cs`.
+- Tests: `Order_MasterTargetFillsFirst_FollowerKeepsBracket`, `Order_MasterCancelsBracketByHand_FollowerCancelsToo`,
+  `Order_OcoEntries_UnfilledPairIsStillCancelled`.
+- Watch: the Follower can stay in a trade after the Master is out. Auto-Correct, if on, then closes it.
+
+**C04 - OCO id reused after copying was turned off and on** (14). Commit `9446b13`
+- Was: an adopted bracket got the id of the cancelled one, which NinjaTrader rejects.
+- Now: every enable uses new ids. A leg that joins a re-linked bracket takes that bracket's id.
+- Code: `NewOcoSuffix` and `ExecuteCreate` in `CopyEngine.OrderMode.cs`, `RunEnable`, `ApplyAdoptionPlan`.
+- Tests: `Order_ReAdoptedBracketGetsUnusedOco`, `Order_NewLegJoinsRelinkedOco`.
+
+**C05 - Part-filled Follower orders ignored the Master's changes** (15). Commit `80ae842`
+- Was: a change was sent only to Working or Accepted orders, and a part-filled one was skipped silently.
+- Now: price and quantity changes reach part-filled orders. Quantities count what has already filled. If the Master
+  cuts its order to no more than the Follower has filled, the rest is cancelled, and flagged if the Follower has too much.
+- Code: `ReconcileAll` in `CopyEngine.OrderMode.cs`.
+- Tests: `Order_PartFilledTwinFollowsMasterPrice`, `Order_PartFilledStopKeepsCoveringTheRest`,
+  `Order_MasterShrinksBelowFollowerFill_RestCancelled`.
+- Watch: assumes NinjaTrader and the broker accept a change to a part-filled order. Not yet confirmed on Sim.
+
+**C06 - Adopting a part-filled Master entry oversized the Follower** (16). Commits `1d3317a`, `63e93dd`
+- Was: the Master's full quantity was sent. A Follower already holding 2 of 5 ended with 7.
+- Now: only what the Follower lacks is sent, and later Master changes keep that difference, also after a re-link.
+- Code: `CreateGroup` and `QtyOffset` in `CopyEngine.OrderMode.cs`.
+- Tests: `Order_AdoptPartFilledEntryEndsLikeMaster`, `Order_RelinkedPartAdoptionFollowsMasterQuantity`.
+
+**C07 - Master orders placed while copying was being turned on were ignored** (17). Commit `a0a38b4`
+- Was: an order placed after the preview was ignored with only a log line.
+- Now: it is mirrored, like any order placed while copying is on. Orders you declined stay ignored. A Master fill in
+  that time flags the group Out of Sync.
+- Code: `BuildAdoptionPlan` in `CopyEngine.Adoption.cs`, `RunEnable` in `CopyEngine.Enable.cs`.
+- Tests: `Order_PlacedWhileEnablingIsMirrored`, `Order_DeclinedOrdersStayIgnoredWhenOneIsPlacedWhileEnabling`,
+  `Order_MasterFillsWhileEnablingIsFlagged`.
+
+**C08 - Auto-Correct undid Followers that filled before the Master** (18). Commit `463fa89`
+- Was: a Follower whose entry filled first was sold as a stray. With Correct missed entries on, one whose exit filled
+  first was bought back in.
+- Now: an early entry is left alone while the Master's order still works. An early exit is flagged, never bought back.
+- Code: `RunAutoCorrect` in `CopyEngine.AutoCorrect.cs`, `MirrorTwin.Filled`.
+- Tests: `Auto_FollowerEntryFillsFirstIsKept`, `Auto_EntryFilledWhileOffIsKept`,
+  `Auto_FollowerExitFillsFirstIsNotReentered`.
+- Watch: while the Master's entry rests, other faults on that Follower and instrument are not corrected either.
+
+**C09 - Auto-Correct flattened while the copier's own exit was live** (19). Commits `770d81a`, `2f1f511`
+- Was: if that exit filled too, the Follower was reversed.
+- Now: the exit is cancelled and confirmed first. If it fills meanwhile, nothing is sold until the next check. Held
+  exits wait while a market order is working and go out about 250 ms after it ends.
+- Code: `TakeManagedExits` in `CopyEngine.AutoCorrect.cs`, `HasTrackedOrderLocked` in `CopyEngine.OrderMode.cs`,
+  `HandleTerminalOrder` in `CopyEngine.Execution.cs`.
+- Tests: `Auto_CancelsManagedExitBeforeFlattening`, `Auto_DoesNotSellTwiceIfExitFillsDuringCancel`,
+  `Auto_PartFillDuringCancelDoesNotUseUpAnAttempt`, `Auto_ExitReturnsWhenPositionArrivesBeforeTheFill`.
+
+### Other changes
+
+- `ad22f96` An error while enabling no longer leaves the group's accounts locked. Test:
+  `Enable_ErrorInPromptReleasesAccounts`. README warns never to run V5 on the same accounts.
+- `dd5d86a` Cleanup after review, no change in behavior. Sim test checklist added.
+- `c41c6dc`, `1c77249` Automated tests against a simulated NinjaTrader.
+- `fdf152c` V5 engine ported, with a daily log file and a temporary Sim-only test window.
+
+## 0.1.1 - 2026-12-27 - load test
+
+- `c0a2733` Minimal add-on that adds the menu item, to learn how NinjaTrader loads and updates the DLL.

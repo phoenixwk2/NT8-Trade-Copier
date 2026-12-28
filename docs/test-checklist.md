@@ -37,11 +37,13 @@ The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains acco
 | O2 | Drag the limit on M, then cancel all four | Followers follow each change, then cancel |
 | O3 | M buys 1 at market with an ATM bracket (stop and target) | Followers long 1, each with a stop and a target sharing an OCO id |
 | O4 | Drag M's stop several times quickly | Followers' stops end at the same price |
-| O5 | Let M's target fill | Note which side fills first, and whether each Follower exits or is left without a bracket |
+| O5 | Let M's target fill, with a Follower's target one tick further away so that it fills later | The Follower keeps both its stop and target until one fills (C03) |
 | O6 | M buys with a limit near the market plus a bracket, so that a Follower may fill later | Follower exits stay Held until it has a position |
 | O7 | Cancel one Follower order by hand | OUT OF SYNC |
 | O8 | With a limit working, copying off, then on | Warning that orders are still active, then they are re-linked, not duplicated |
 | O9 | Place a limit on M with copying off, then turn it on | Asked whether to adopt it |
+| O10 | With O3's bracket live: copying off, cancel the Followers' orders, copying on, adopt | Bracket is placed again, not rejected (C04) |
+| O11 | If a Follower order part-fills, move the Master's order | The rest follows. Note the order state NinjaTrader shows (C05) |
 
 ## Enable, RESET and claims
 
@@ -53,6 +55,7 @@ The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains acco
 | R4 | Test 1 copying. In Test 2 use F1, press COPY and then RESET | Both refused, naming F1 |
 | R5 | Test 2 with its own Master and Follower, both groups on | Each Follower follows only its own Master |
 | R6 | Close and reopen the test window while copying | Warned on closing. Copying continues and shows on reopening |
+| R7 | Press RESET with F1 out of line. While the preview is open, trade M | RESET aborts, nothing sent, OUT OF SYNC (C02) |
 
 ## Auto-Correct
 
@@ -64,11 +67,12 @@ Turn it on with interval 3 and settle 1.
 | A2 | M long 1, F1 buys 1 more by hand | F1 back to long 1 |
 | A3 | M long 1, F1 sells to flat by hand | Alert only, OUT OF SYNC, no order |
 | A4 | Same with Correct missed entries on | F1 back to long 1 |
+| A5 | Order Mode. M goes flat by its limit exit while F1's copy of it still works | F1's exit is cancelled, then F1 is flattened, never short (C09) |
 
 ## Connections and shutdown
 
 | # | Do | Expect |
 |---|---|---|
-| C1 | Copying on, M long 1. Disconnect, then reconnect | Warning and OUT OF SYNC, no orders sent on disconnecting or reconnecting. **Do not RESET while disconnected** |
+| C1 | Copying on, M long 1. Disconnect, then reconnect | Warning and OUT OF SYNC, no orders sent on disconnecting or reconnecting. RESET while disconnected is refused (C01) |
 | C2 | After C1, M buys 1 | Followers follow once. No old trade is copied again |
 | C3 | Order Mode with a limit working. Close and restart NinjaTrader | Copying is off. Turning it on offers to re-link or adopt |

@@ -1,7 +1,7 @@
 # Trade Copier
 
 A NinjaTrader 8 add-on that copies trading from one account to others. See the [specification](docs/spec.md) and the
-[glossary](GLOSSARY.md).
+[glossary](GLOSSARY.md). The [change log](CHANGELOG.md) lists every change and how to undo it.
 
 **Status:** build step 2, the copy engine. Control Center > New > Trade Copier opens a temporary test window with two
 Copy Groups. **It sends orders.** The window lists simulation accounts only. Use it on Sim until the whole acceptance

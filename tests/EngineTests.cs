@@ -365,7 +365,7 @@ namespace TradeCopier.Tests
                     if (already > 0) b.SetPosition(b.F[0], already);
                     b.Enable();
                     Order twin = b.F[0].LiveOrders.Single();
-                    b.Eq(5 - already, twin.Quantity, "sends what the follower lacks");
+                    b.Eq(5 - already, twin.Quantity, "sends what the follower lacks"); b.Eq(0, b.F[0].Changes, "right from the start");
                     Thread.Sleep(300); b.Modify(o, 5, 4985, 0);
                     b.Until(() => twin.LimitPrice == 4985, "modify", 1500); b.Eq(5 - already, twin.Quantity, "quantity after a modify");
                     b.Disable(); b.Enable(); Thread.Sleep(300); b.Modify(o, 5, 4984, 0);

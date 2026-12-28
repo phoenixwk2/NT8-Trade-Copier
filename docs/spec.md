@@ -10,6 +10,9 @@ NinjaTrader that must be checked on the Windows PC before code relies on them.
 
 - V5 is the authority on trading behavior. Unless "Changes from V5" lists a difference, port the logic as it is,
   including its safety limits, prompts, retry counts and timings.
+- A fault is always fixed, even one V5 has: anything that gives a result other than the intended one, or makes copying
+  less reliable or accurate. Test it first, then list it under "Changes from V5" and in the
+  [change log](../CHANGELOG.md).
 - Keep V5's threading rules: one worker thread per Copy Group, no NinjaTrader calls while the bookkeeping lock is held,
   and NinjaTrader event handlers that only capture data and hand it off.
 - This software sends live orders. Test on Sim accounts only until the whole checklist passes.
@@ -66,6 +69,20 @@ Sizing applies to every Follower in the group.
    it follows from the one-active-group rule.
 10. **Logging** goes to the add-on's own files instead of the NinjaScript Output window. "Log to Output" and "Show
     Statistics" are gone.
+
+Faults in V5 that the add-on fixes. The [change log](../CHANGELOG.md) has the details under the number in brackets.
+
+11. **RESET** is refused while the Master is disconnected. (C01)
+12. **RESET** sends only the moves that were confirmed, and aborts if anything changed since the preview. (C02)
+13. **Brackets.** A Follower keeps its bracket when the Master's own bracket ends because one side filled. (C03)
+14. **OCO ids** are never reused after copying is turned off and on. (C04)
+15. **Part-filled Follower orders** follow the Master's price and quantity changes. (C05)
+16. **Adopting a part-filled Master entry** sends only what the Follower lacks. (C06)
+17. **Master orders placed while copying is being turned on** are mirrored, and a Master fill in that time is
+    flagged. (C07)
+18. **Auto-Correct** leaves a Follower's entry alone if it filled before the Master's, and never buys back one that
+    exited first. (C08)
+19. **Auto-Correct** cancels the copier's own exits, and confirms it, before flattening. (C09)
 
 Two V5 details that are easy to lose in the port:
 
