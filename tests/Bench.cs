@@ -26,6 +26,7 @@ namespace TradeCopier.Tests
 
         // Prompts: answers by caption fragment, default Yes
         public readonly Dictionary<string, PromptAnswer> Answers = new Dictionary<string, PromptAnswer>();
+        public Action<string> OnLog;   // called on the logging thread, before the engine goes on
         public Action OnPrompt;     // runs once, while the next prompt is open
         public readonly List<string> Prompts = new List<string>();
         public readonly List<string> Warnings = new List<string>();
@@ -52,7 +53,12 @@ namespace TradeCopier.Tests
 
         public CopyEngine NewEngine(CopyGroupSettings s)
         {
-            CopyEngine e = new CopyEngine(s, line => { lock (log) log.Add(line); });
+            CopyEngine e = new CopyEngine(s, line =>
+            {
+                lock (log) log.Add(line);
+                Action<string> h = OnLog;
+                if (h != null) h(line);
+            });
             LockRule.Locks[Private(e, "syncLock")] = true;
             engines.Add(e);
             return e;

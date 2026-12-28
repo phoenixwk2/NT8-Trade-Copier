@@ -344,6 +344,23 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Order_RejectedChangeDoesNotLeaveAnExitBehind()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.Place(b.M, OrderAction.Buy, 3);
+                Order stop = b.Place(b.M, OrderAction.Sell, 3, OrderType.StopMarket, 0, 4980);
+                Order twin = b.F[0].LiveOrders.Single();
+                b.Fill(twin, 1); Thread.Sleep(300);
+                b.F[0].RejectChanges = true;
+                b.Modify(stop, 2, 0, 4980); Thread.Sleep(300); b.Settle();
+                b.Eq(3, twin.Quantity, "change rejected");
+                b.Fill(twin, 1); b.SetPosition(b.F[0], 0);
+                b.True(!twin.Live, "nothing left working on a flat follower");
+            }
+        }
+
         public static void Order_MasterShrinksBelowFollowerFill_RestCancelled()
         {
             using (Bench b = OrderBench(1))
@@ -372,6 +389,58 @@ namespace TradeCopier.Tests
                     b.Until(() => twin.LimitPrice == 4984, "modify after re-link", 1500); b.Eq(5 - already, twin.Quantity, "quantity after a re-link");
                     b.Fill(o); b.Fill(twin); b.Nets("same as master", 5);
                 }
+        }
+
+        public static void Order_AdoptTwoPartFilledEntriesEndsLikeMaster()
+        {
+            foreach (int already in new[] { 4, 2, 0 })
+                using (Bench b = OrderBench(1))
+                {
+                    b.Settings.MaxPositionPerAccount = 50;
+                    Order[] m = { b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990), b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4985) };
+                    foreach (Order o in m) b.Fill(o, 2);
+                    if (already > 0) b.SetPosition(b.F[0], already);
+                    b.Enable();
+                    int[] sizes = b.F[0].LiveOrders.Select(o => o.Quantity).ToArray();
+                    b.Eq(10 - already, sizes.Sum(), "sends only what is missing, holding " + already);
+                    b.Fill(b.F[0].LiveOrders[0], 1);        // part-filled twins must survive a re-link unchanged
+                    int changes = b.F[0].Changes;
+                    b.Disable(); b.Enable(); Thread.Sleep(300); b.Settle();
+                    b.Eq(string.Join(",", sizes), string.Join(",", b.F[0].LiveOrders.Select(o => o.Quantity)), "sizes after a re-link"); b.Eq(changes, b.F[0].Changes, "no needless changes");
+                    foreach (Order o in m.Concat(b.F[0].LiveOrders)) b.Fill(o);
+                    b.Nets("same as master", 10);
+                }
+        }
+
+        public static void Order_FillWhileAdoptingIsNotDropped()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                Order o = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990);
+                b.OnLog = line =>
+                {
+                    if (!line.Contains("Copying ENABLED")) return;
+                    b.OnLog = null;
+                    b.Fill(o, 2, false);
+                    b.Until(() => b.M.Net(b.Es) == 2, "fill");
+                };
+                b.Enable();
+                b.Eq(5, b.F[0].LiveOrders.Single().Quantity, "whole order sent");
+                b.Fill(o); b.Fill(b.F[0].LiveOrders.Single()); b.Nets("same as master", 5);
+            }
+        }
+
+        public static void Order_MasterIncreaseWhileOffIsFollowedAfterRelink()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                Order o = b.Place(b.M, OrderAction.Buy, 3, OrderType.Limit, 4990);
+                b.Disable(); b.Fill(o, 2); b.Modify(o, 5, 4990, 0); b.Enable();
+                Order twin = b.F[0].LiveOrders.Single();
+                b.Until(() => twin.Quantity == 5, "twin to grow", 1500);
+                b.Fill(o); b.Fill(twin); b.Nets("same as master", 5);
+            }
         }
 
         public static void Order_RelinkedPartAdoptionFollowsMasterQuantity()
@@ -760,6 +829,17 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Reset_CancelsStopsBeforeReversing()
+        {
+            using (Bench b = new Bench(1))
+            {
+                b.SetPosition(b.M, -1); b.SetPosition(b.F[0], 1);
+                Order stop = b.Place(b.F[0], OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, name: "Stop1");
+                b.Engine = b.NewEngine(b.Settings); b.Reset();
+                b.Nets("reversed", -1); b.True(!stop.Live, "old stop cancelled"); b.True(b.Prompts.Any(p => p.Contains("Unmanaged")), "asked first");
+            }
+        }
+
         public static void Reset_AbortsIfCancelNotConfirmed()
         {
             using (Bench b = new Bench(1))
@@ -944,6 +1024,16 @@ namespace TradeCopier.Tests
             Bench b = AutoBench(followers);
             b.Settings.Mode = CopyGroupMode.Order;
             return b;
+        }
+
+        public static void Auto_CancelsStopsBeforeReversing()
+        {
+            using (Bench b = AutoBench())
+            {
+                b.Enable(); b.Place(b.M, OrderAction.SellShort, 1); b.SetPosition(b.F[0], 1);
+                Order stop = b.Place(b.F[0], OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, name: "Stop1");
+                b.Until(() => b.F[0].Net(b.Es) == -1, "correction", 11000); b.True(!stop.Live, "old stop cancelled");
+            }
         }
 
         public static void Auto_FollowerEntryFillsFirstIsKept()

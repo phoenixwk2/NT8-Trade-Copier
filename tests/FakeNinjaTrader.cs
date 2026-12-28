@@ -133,6 +133,7 @@ namespace NinjaTrader.Cbi
         public int RejectNext;                  // reject this many submits
         public volatile bool HoldMarketOrders;  // market orders stay Working
         public volatile bool IgnoreCancels;
+        public volatile bool RejectChanges;     // the order goes on as it was
         public int Submits, Changes, Cancels;
         internal readonly HashSet<string> SpentOco = new HashSet<string>();
 
@@ -244,8 +245,8 @@ namespace NinjaTrader.Cbi
         {
             if (!o.Live) return;
             o.Account.Raise(o, OrderState.ChangeSubmitted);
-            o.Quantity = q; o.LimitPrice = l; o.StopPrice = s;
-            o.Account.Raise(o, OrderState.Working);
+            if (!o.Account.RejectChanges) { o.Quantity = q; o.LimitPrice = l; o.StopPrice = s; }
+            o.Account.Raise(o, o.Filled > 0 ? OrderState.PartFilled : OrderState.Working);
         }
 
         internal void DoCancel(Order o)
