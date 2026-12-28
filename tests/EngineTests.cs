@@ -478,6 +478,19 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Order_NonstopFillsWhileAdoptingAreFlagged()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Settings.MaxPositionPerAccount = 200;
+                Order o = b.Place(b.M, OrderAction.Buy, 100, OrderType.Limit, 4990);
+                b.M.FillLagMs = 60;
+                b.OnPrompt = () => { for (int i = 0; i < 70; i++) b.Fill(o, 1, false); b.Until(() => o.Filled > 0, "fill"); };
+                b.Enable();
+                b.True(b.OutOfSync && b.Log.Contains("kept filling"), "flagged");
+            }
+        }
+
         public static void Order_CancelledWhileAdoptingIsCancelledOnFollower()
         {
             using (Bench b = OrderBench(1))
@@ -885,6 +898,17 @@ namespace TradeCopier.Tests
                 b.Place(b.F[0], OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, name: "Stop1");
                 b.Engine = b.NewEngine(b.Settings); b.Reset();
                 b.Nets("flat", 0); b.Eq(0, b.F[0].LiveOrders.Count, "stop cancelled first");
+            }
+        }
+
+        public static void Reset_AbortsIfAStopAppearsBeforeReversing()
+        {
+            using (Bench b = new Bench(1))
+            {
+                b.SetPosition(b.M, -1); b.SetPosition(b.F[0], 1);
+                b.OnPrompt = () => b.Place(b.F[0], OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980, name: "Stop1");
+                b.Engine = b.NewEngine(b.Settings); b.Reset();
+                b.Nets("nothing sent", 1); b.True(b.OutOfSync, "flagged");
             }
         }
 

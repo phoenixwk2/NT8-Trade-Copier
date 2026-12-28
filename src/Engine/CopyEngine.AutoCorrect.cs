@@ -315,9 +315,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 a.State.Attempts++;
                 a.State.LastAttempt = DateTime.UtcNow;
 
-                // Position being flattened or reversed: cancel that follower's working exit-side orders on the instrument (ATM stops/targets and
-                // any other name) and, in Order Mode, its leftover tagged orders - never flatten underneath orders that
-                // could not be cancelled
+                // Position being flattened or reversed: cancel that follower's working exit-side orders on the instrument
+                // (ATM stops/targets and any other name) and, in Order Mode, its leftover tagged orders - never correct
+                // underneath orders that could not be cancelled
                 if (EndsPosition(a.Cur, a.Target))
                 {
                     List<LeftoverOrder> stale = ReadClosingSideOrders(a.Follower, a.Instrument, a.Cur);

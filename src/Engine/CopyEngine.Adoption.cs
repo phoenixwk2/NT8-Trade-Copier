@@ -226,15 +226,16 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 int dir = DirOf(side.First().Master.OrderAction);
                 int net;
                 snap.Net.TryGetValue(inst.FullName, out net);
-                if (net * dir <= 0) continue;       // exits, or nothing filled
+                if (net * dir < 0) continue;        // exits
+                int target = net == 0 ? 0 : ScaleOrderQty(Math.Abs(net));
 
                 foreach (Account f in followerAccounts)
                 {
-                    int lacking = ScaleOrderQty(Math.Abs(net)) - GetSignedPosition(f, inst) * dir;
+                    int lacking = target - ap.FollowerPos[FollowerKey(f, inst)] * dir;
                     foreach (AdoptItem item in side)
                     {
                         Order own;
-                        if (item.Relink.TryGetValue(f.Name, out own)) lacking += own.Filled;    // counted in that order's quantity
+                        if (item.Relink.TryGetValue(f.Name, out own)) lacking += ap.FollowerFills[own];    // counted in that order's quantity
                     }
 
                     // First what each re-linked order's present size already allows for, so it is not changed needlessly

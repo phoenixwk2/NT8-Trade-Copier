@@ -185,7 +185,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         {
             bool orderMode = CopyMode == ModeOrder;
             AdoptionPlan ap = orderMode ? BuildAdoptionPlan(adoptFresh, previewed) : null;   // NinjaTrader reads, outside syncLock
-            MasterSnapshot snap = ReadMasterSnapshot();
+            MasterSnapshot snap = ap != null ? ReadSettledSnapshot(ap) : ReadMasterSnapshot();
             mismatch = mismatch || BuildSyncPlan().Count > 0;     // the Master may have filled since the preview
             bool enabled = false;
 
@@ -292,6 +292,64 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             Log("WARNING: Master kept filling during snapshot - verify followers and RESET when the master is idle");
             snap.Stable = false;
             return snap;
+        }
+
+        // Worker thread, while copying is still off. NinjaTrader shows a fill on the order before it shows in the position,
+        // so when an order being adopted is part-filled, wait until orders and positions have stopped changing.
+        private MasterSnapshot ReadSettledSnapshot(AdoptionPlan ap)
+        {
+            string last = null;
+            DateTime start = DateTime.UtcNow;
+            DateTime since = start;
+            while (true)
+            {
+                MasterSnapshot snap = ReadMasterSnapshot();
+                ap.FollowerPos.Clear();
+                ap.FollowerFills.Clear();
+
+                bool partFilled = false;
+                List<int> seen = new List<int>();
+                foreach (AdoptItem item in ap.Adopt)
+                {
+                    int filled;
+                    int net;
+                    if (snap.OrderFills.TryGetValue(item.Master, out filled)) partFilled = true;
+                    snap.Net.TryGetValue(item.Master.Instrument.FullName, out net);
+                    seen.Add(filled);
+                    seen.Add(net);
+                    foreach (Account f in followerAccounts)
+                    {
+                        int pos = GetSignedPosition(f, item.Master.Instrument);
+                        ap.FollowerPos[FollowerKey(f, item.Master.Instrument)] = pos;
+                        seen.Add(pos);
+
+                        Order own;
+                        if (!item.Relink.TryGetValue(f.Name, out own)) continue;
+                        ap.FollowerFills[own] = own.Filled;
+                        seen.Add(ap.FollowerFills[own]);
+                    }
+                }
+                if (!partFilled || terminated) return snap;
+
+                string now = string.Join(",", seen);
+                if (now != last)
+                {
+                    last = now;
+                    since = DateTime.UtcNow;
+                }
+                else if ((DateTime.UtcNow - since).TotalMilliseconds >= AdoptSettleMs)
+                {
+                    return snap;
+                }
+
+                if ((DateTime.UtcNow - start).TotalMilliseconds > AdoptSettleMaxMs)
+                {
+                    Log("WARNING: orders kept filling while they were being adopted - check follower quantities");
+                    snap.Stable = false;
+                    return snap;
+                }
+                Thread.Sleep(SnapshotRetryDelayMs);
+            }
         }
 
         private MasterSnapshot ReadMasterPositions()

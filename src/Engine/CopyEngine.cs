@@ -34,6 +34,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private const int MaxPlanLinesShown = 15;
         private const int PartFillSettleMs = 1000;
         private const int AfterMarketOrderMs = 250;
+        private const int AdoptSettleMs = 250;
+        private const int AdoptSettleMaxMs = 3000;
         private const int SnapshotRetries = 5;
         private const int SnapshotRetryDelayMs = 50;
 
