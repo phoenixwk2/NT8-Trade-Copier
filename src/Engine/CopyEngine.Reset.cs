@@ -376,6 +376,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 }
             }
 
+            if (moves.Count > 0)
+            {
+                lock (syncLock) { ClearLateExitsLocked(); }     // these moves already bring every follower into line
+            }
             SubmitMoves(moves);
             Log("=== RESET: " + moves.Count + " order(s) submitted ===");
 

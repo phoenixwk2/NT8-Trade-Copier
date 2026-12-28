@@ -109,6 +109,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public double Stop;
             public double MasterAvgFill;
             public bool HasMasterFill;
+            public int MasterFilled;        // set when the master order ends
             public bool MasterTerminal;     // master order filled / cancelled / rejected
             public Dictionary<string, MirrorTwin> Twins = new Dictionary<string, MirrorTwin>();
         }

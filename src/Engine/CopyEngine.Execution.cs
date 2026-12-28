@@ -368,6 +368,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private void HandleTerminalOrder(Order o, TrackedOrder t, OrderState state, int quantity, int filled, double avgFill, string detail)
         {
             trackedOrders.Remove(o);
+            if (filled > 0)
+                lastClose[t.Key] = DateTime.UtcNow;
 
             // Exits held back while this order was working may go out now. The pause lets the position catch up.
             if (CopyMode == ModeOrder)

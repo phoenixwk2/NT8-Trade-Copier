@@ -213,6 +213,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (gen == copyGeneration && !terminated)
                 {
                     groups.Clear();
+                    ClearLateExitsLocked();
                     ApplyMasterSnapshot(snap);
                     commanded.Clear();
                     twinByOrder.Clear();
@@ -265,6 +266,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 {
                     CountTwinsLocked(out live, out held, accts);
                     groups.Clear();
+                    ClearLateExitsLocked();
                     twinByOrder.Clear();
                     ignoredMasterOrders.Clear();
                 }

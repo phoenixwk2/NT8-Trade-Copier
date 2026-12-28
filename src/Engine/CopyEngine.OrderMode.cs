@@ -459,6 +459,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     if (!g.MasterTerminal)
                     {
                         g.MasterTerminal = true;
+                        g.MasterFilled = ev.Filled;
                         // The Master is out through the other leg. A Follower still in the position needs its bracket:
                         // cancelling this leg would take the other one with it.
                         bool cancelLive = ev.State != OrderState.Filled && !bySibling;
@@ -468,11 +469,13 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                         foreach (MirrorTwin tw in g.Twins.Values)
                         {
+                            if (g.IsExit && tw.Filled) OweExitLocked(tw, tw.SentQty);
                             if (tw.Done || tw.Failed) continue;
 
                             if (tw.Order == null)
                             {
                                 tw.Done = true;     // held exit that never went live
+                                if (g.IsExit) OweExitLocked(tw, 0);
                                 continue;
                             }
 
@@ -552,6 +555,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private void RunReconcile()
         {
             Interlocked.Exchange(ref reconcileQueued, 0);
+            CloseLateEntries();
             ReconcileAll();
         }
 
@@ -563,7 +567,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             bool any;
             lock (syncLock)
             {
-                any = groups.Count > 0;
+                any = groups.Count > 0 || lateExits.Count > 0;
             }
             if (any)
                 RequestReconcile();
@@ -974,6 +978,16 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             tw.Order = null;
             MirrorGroup g = tw.Group;
 
+            if (filled > 0 && g.IsExit)
+                lastClose[FollowerKey(tw.Account, g.Instrument)] = DateTime.UtcNow;
+            else if (filled > 0)
+            {
+                filledEntries.RemoveAll(x => !IsRecent(x.At));
+                filledEntries.Add(new FilledEntry { Twin = tw, Order = o, At = DateTime.UtcNow });
+            }
+            if (lateExits.Count > 0)
+                RequestReconcile();
+
             if (state == OrderState.Filled)
             {
                 tw.Done = true;
@@ -981,6 +995,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 Interlocked.Increment(ref ordersFilled);
                 if (!string.IsNullOrEmpty(tw.Oco))
                     ocoFills[tw.Oco] = DateTime.Now;     // OCO siblings are about to be cancelled by NinjaTrader - expected
+                if (g.IsExit && g.MasterTerminal)
+                    OweExitLocked(tw, filled);
                 LogTwinFill(tw, quantity, avgFill);
             }
             else if (state == OrderState.Cancelled)
@@ -1012,6 +1028,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     Log("ORDER Cancelled on " + tw.Account.Name + " (not requested by copier, " + detail
                         + ") for master order " + ShortId(g.MasterId) + " - follower may be out of sync");
                 }
+
+                // This exit no longer covers the part of an entry that has yet to fill
+                if (tw.Done && g.IsExit && g.MasterTerminal)
+                    OweExitLocked(tw, filled);
             }
             else
             {

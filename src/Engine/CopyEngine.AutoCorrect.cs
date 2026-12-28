@@ -164,6 +164,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             {
                 lock (syncLock)
                 {
+                    foreach (LateExit le in lateExits)
+                        entryBusy.Add(FollowerKey(le.Account, le.Instrument));      // about to be closed, or given up within a second
                     foreach (MirrorGroup g in groups.Values)
                     {
                         foreach (MirrorTwin tw in g.Twins.Values)

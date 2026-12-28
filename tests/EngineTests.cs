@@ -695,6 +695,167 @@ namespace TradeCopier.Tests
             }
         }
 
+        // ---------------------------------------------------------------- Late entries: the Master is out before the Follower is in
+
+        public static void Late_FastRoundTripClosesFollower()
+        {
+            foreach (bool isLong in new[] { true, false })
+                foreach (int lag in new[] { 0, 150 })
+                    using (Bench b = OrderBench(1))
+                    {
+                        b.Settings.UseQuantityMultiplier = true; b.Settings.QuantityMultiplier = 2;
+                        b.Enable();
+                        b.F[0].HoldMarketOrders = true; b.F[0].FillLagMs = lag;
+                        b.Place(b.M, isLong ? OrderAction.Buy : OrderAction.SellShort, 2); b.Place(b.M, isLong ? OrderAction.Sell : OrderAction.BuyToCover, 2);
+                        Order entry = b.F[0].LiveOrders.Single();
+                        b.F[0].HoldMarketOrders = false; b.Fill(entry); b.Settle(1300);
+                        b.Nets("flat like the master", 0); b.Eq(2, b.F[0].Submits, "one entry, one close"); b.True(!b.OutOfSync, "in sync");
+                    }
+        }
+
+        public static void Late_RoundTripBeforeThePositionShows()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.F[0].FillLagMs = 300;
+                b.Place(b.M, OrderAction.Buy, 2, settle: false);
+                b.Until(() => b.F[0].AllOrders.Any(o => o.Filled == 2), "entry to fill, position not showing yet");
+                b.M.Market = new FakeMarket();      // the Master's exit does not wait behind the lag
+                b.Place(b.M, OrderAction.Sell, 2, settle: false); b.Settle(1300);
+                b.Nets("flat like the master", 0); b.Eq(2, b.F[0].Submits, "one entry, one close");
+                b.M.Market.Dispose();
+            }
+        }
+
+        public static void Late_LimitEntryFillsAfterMasterTarget()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.Fill(b.Place(b.M, OrderAction.Buy, 2, OrderType.Limit, 4990));
+                b.Place(b.M, OrderAction.Sell, 2, OrderType.StopMarket, 0, 4980, "brk");
+                b.Fill(b.Place(b.M, OrderAction.Sell, 2, OrderType.Limit, 5010, 0, "brk"));
+                Order entry = b.F[0].LiveOrders.Single();
+                b.Settle(1300); b.True(entry.Live, "the entry is left alone");
+                b.Fill(entry); b.Settle(1300);
+                b.Nets("flat like the master", 0); b.Eq(0, b.F[0].LiveOrders.Count, "nothing left working"); b.Eq(2, b.F[0].Submits, "one close");
+            }
+        }
+
+        public static void Late_RestOfPartFilledEntryIsClosed()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.Fill(b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990));
+                Order entry = b.F[0].LiveOrders.Single();
+                b.Fill(entry, 2);
+                b.Place(b.M, OrderAction.Sell, 5); b.Nets("what it held is sold", 0);
+                b.Fill(entry, 1); b.Settle(1300); b.Nets("next part closed", 0);
+                b.Fill(entry); b.Settle(1300); b.Nets("rest closed", 0);
+            }
+        }
+
+        public static void Late_RestIsClosedAfterItsBracketEnded()
+        {
+            foreach (bool byHand in new[] { false, true })
+                using (Bench b = OrderBench(1))
+                {
+                    b.Enable();
+                    b.Fill(b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990));
+                    Order entry = b.F[0].LiveOrders.Single(); b.Fill(entry, 2);
+                    b.Place(b.M, OrderAction.Sell, 5, OrderType.StopMarket, 0, 4980, "brk");
+                    b.Fill(b.Place(b.M, OrderAction.Sell, 5, OrderType.Limit, 5010, 0, "brk"));
+                    b.Eq(3, b.F[0].LiveOrders.Count, "entry and bracket");
+                    if (byHand) b.SetPosition(b.F[0], 0);
+                    else b.Fill(b.F[0].LiveOrders.Single(o => o.OrderType == OrderType.StopMarket));
+                    b.Settle(1300); b.Nets("out of the first part", 0); b.True(entry.Live, "entry still working");
+                    b.Fill(entry); b.Settle(1300);
+                    b.Nets("rest closed, by hand " + byHand, 0); b.Eq(0, b.F[0].LiveOrders.Count, "nothing left working");
+                }
+        }
+
+        public static void Late_ScaleOutThenLateEntry()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.Fill(b.Place(b.M, OrderAction.Buy, 3, OrderType.Limit, 4990));
+                Order entry = b.F[0].LiveOrders.Single();
+                b.Place(b.M, OrderAction.Sell, 1);
+                b.Fill(entry); b.Settle(1300); b.Nets("only what the master sold", 2);
+                b.Place(b.M, OrderAction.Sell, 2); b.Settle(1300); b.Nets("flat", 0);
+            }
+        }
+
+        public static void Late_MasterBackInKeepsTheNewEntry()
+        {
+            foreach (bool lateFirst in new[] { true, false })
+                using (Bench b = OrderBench(1))
+                {
+                    b.Enable();
+                    b.F[0].HoldMarketOrders = true;
+                    b.Place(b.M, OrderAction.Buy, 3); b.Place(b.M, OrderAction.Sell, 3); b.Place(b.M, OrderAction.Buy, 3);
+                    Order[] two = b.F[0].LiveOrders.ToArray(); b.Eq(2, two.Length, "both entries wait");
+                    b.F[0].HoldMarketOrders = false;
+                    b.Fill(two[lateFirst ? 0 : 1]); b.Settle(1300); b.Nets("as the master", 3);
+                    b.Fill(two[lateFirst ? 1 : 0]); b.Settle(1300); b.Nets("still as the master", 3);
+                }
+        }
+
+        public static void Late_OtherWorkingEntryIsNotClosed()
+        {
+            foreach (bool followerFirst in new[] { true, false })
+                using (Bench b = OrderBench(1))
+                {
+                    b.Enable();
+                    Order a = b.Place(b.M, OrderAction.Buy, 3, OrderType.Limit, 4990);
+                    b.F[0].Cancel(b.F[0].LiveOrders); b.Settle();
+                    Order rest = b.Place(b.M, OrderAction.Buy, 2, OrderType.Limit, 4980);
+                    Order twin = b.F[0].LiveOrders.Single();
+                    b.Fill(a); b.Place(b.M, OrderAction.Sell, 3);
+                    b.Fill(followerFirst ? twin : rest); b.Settle(1300);
+                    b.Fill(followerFirst ? rest : twin); b.Settle(1300);
+                    b.Nets("kept", 2); b.Eq(2, b.F[0].Submits, "no close sent");
+                }
+        }
+
+        public static void Late_ClosedByHandIsNotSoldAgain()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.Fill(b.Place(b.M, OrderAction.Buy, 2, OrderType.Limit, 4990)); b.Place(b.M, OrderAction.Sell, 2);
+                b.F[0].Cancel(b.F[0].LiveOrders); b.Settle(1300);
+                b.SetPosition(b.F[0], 2); b.Settle(1300);
+                b.Nets("the trader's own position is left alone", 2); b.Eq(1, b.F[0].Submits, "no close sent");
+            }
+        }
+
+        public static void Late_RejectedCloseIsFlaggedNotRepeated()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Enable();
+                b.Fill(b.Place(b.M, OrderAction.Buy, 2, OrderType.Limit, 4990)); b.Place(b.M, OrderAction.Sell, 2);
+                b.F[0].RejectNext = 1;
+                b.Fill(b.F[0].LiveOrders.Single()); b.Settle(1300);
+                b.Eq(2, b.F[0].Submits, "tried once"); b.True(b.OutOfSync, "flagged");
+            }
+        }
+
+        public static void Late_AutoCorrectDoesNotCloseTwice()
+        {
+            using (Bench b = AutoBench())
+            {
+                b.Settings.Mode = CopyGroupMode.Order; b.Enable();
+                b.Fill(b.Place(b.M, OrderAction.Buy, 2, OrderType.Limit, 4990)); b.Place(b.M, OrderAction.Sell, 2);
+                b.Fill(b.F[0].LiveOrders.Single()); Thread.Sleep(7000); b.Settle();
+                b.Nets("flat", 0); b.Eq(2, b.F[0].Submits, "one close"); b.True(!b.OutOfSync, "in sync");
+            }
+        }
+
         public static void Order_ExitCappedToFollowerPosition()
         {
             using (Bench b = OrderBench(1))
