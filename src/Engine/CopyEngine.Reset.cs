@@ -81,11 +81,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
         }
 
-        private void EnqueueReset(List<SyncItem> confirmed, List<LeftoverOrder> cancelFirst)
+        private void EnqueueReset(List<SyncItem> confirmed, List<LeftoverOrder> shown, List<LeftoverOrder> cancelFirst)
         {
             Enqueue(() =>
             {
-                try { RunReset(confirmed, cancelFirst); }
+                try { RunReset(confirmed, shown, cancelFirst); }
                 finally { EndResetHold(); }
             });
         }
@@ -147,7 +147,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             {
                 Log("RESET: all followers already match master - refreshing copier state");
                 queued = true;
-                EnqueueReset(plan, cancelFirst);
+                EnqueueReset(plan, unmanaged, cancelFirst);
                 prompts.Inform("All followers already match the master.");
                 return false;
             }
@@ -166,7 +166,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             Log("=== RESET: syncing positions ===");
             queued = true;
-            EnqueueReset(plan, cancelFirst);
+            EnqueueReset(plan, unmanaged, cancelFirst);
 
             UpdateStatusAsync();
             return true;
@@ -189,7 +189,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         // Worker thread. Serialized with fill processing, so live copying (if on) resumes
         // cleanly from the new snapshot. Copy on/off state is left as it was.
-        private void RunReset(List<SyncItem> confirmed, List<LeftoverOrder> cancelFirst)
+        private void RunReset(List<SyncItem> confirmed, List<LeftoverOrder> shown, List<LeftoverOrder> cancelFirst)
         {
             if (HasWorkingCopierOrders())
             {
@@ -210,6 +210,15 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             {
                 AbortReset("positions changed after the preview");
                 return;
+            }
+            foreach (SyncItem item in confirmed)
+            {
+                if (item.Target != 0 || item.Current == 0) continue;
+                if (ReadClosingSideOrders(item.Follower, item.Instrument, item.Current).Any(lo => !shown.Any(x => x.Order == lo.Order)))
+                {
+                    AbortReset("a new exit order appeared on " + item.Follower.Name + " after the preview");
+                    return;
+                }
             }
 
             Interlocked.Exchange(ref autoReset, 1);     // RESET starts auto-correct's episode history over
