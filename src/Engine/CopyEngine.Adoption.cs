@@ -266,8 +266,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return result;
         }
 
-        // Worker thread, right after copying is enabled (inside RunEnable). Orphans, re-links, adoptions.
-        private void ApplyAdoptionPlan(AdoptionPlan ap, MasterSnapshot snap, bool cancelOrphans)
+        // Worker thread, right after copying is enabled (inside RunEnable). Orphans left working, re-links, adoptions.
+        private void ApplyAdoptionPlan(AdoptionPlan ap, MasterSnapshot snap)
         {
             if (ap.Ignore.Count > 0)
                 Log("NOTE: " + ap.Ignore.Count + " working master order(s) are NOT mirrored (not adopted)");
@@ -277,17 +277,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             if (ap.Orphans.Count > 0)
             {
-                if (cancelOrphans)
-                {
-                    CancelOrphans(ap.Orphans, "ORPHAN");
-                }
-                else
-                {
-                    outOfSync = true;
-                    Log("WARNING: " + ap.Orphans.Count + " tagged follower order(s) match no working master order and are NOT managed:");
-                    foreach (LeftoverOrder lo in ap.Orphans)
-                        Log("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
-                }
+                outOfSync = true;
+                Log("WARNING: " + ap.Orphans.Count + " tagged follower order(s) match no working master order and are NOT managed:");
+                foreach (LeftoverOrder lo in ap.Orphans)
+                    Log("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
             }
 
             if (ap.RelinkedMasters > 0)

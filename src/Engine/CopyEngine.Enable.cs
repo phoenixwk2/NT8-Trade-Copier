@@ -185,6 +185,25 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         {
             bool orderMode = CopyMode == ModeOrder;
             AdoptionPlan ap = orderMode ? BuildAdoptionPlan(adoptFresh, previewed) : null;   // NinjaTrader reads, outside syncLock
+
+            // Orphans go before positions are read: one may fill instead, and then that follower lacks less. Cancelling can take
+            // seconds, so the plan is made again afterwards. Orphans it still finds could not be cancelled.
+            if (cancelOrphans && ap.Orphans.Count > 0)
+            {
+                lock (syncLock)
+                {
+                    if (gen != copyGeneration || terminated) return;
+                }
+                int filledBefore = TotalFilled(ap.Orphans);
+                CancelOrphans(ap.Orphans, "ORPHAN");
+                if (TotalFilled(ap.Orphans) != filledBefore)
+                {
+                    mismatch = true;
+                    Log("WARNING: an orphan order filled instead of being cancelled - check follower positions");
+                }
+                ap = BuildAdoptionPlan(adoptFresh, previewed);
+            }
+
             MasterSnapshot snap = ap != null ? ReadSettledSnapshot(ap) : ReadMasterSnapshot();
             mismatch = mismatch || BuildSyncPlan().Count > 0;     // the Master may have filled since the preview
             bool enabled = false;
@@ -221,7 +240,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 StartAutoCorrect();
 
             if (enabled && ap != null)
-                ApplyAdoptionPlan(ap, snap, cancelOrphans);
+                ApplyAdoptionPlan(ap, snap);
 
             if (enabled)
                 RecheckMasterConnection();

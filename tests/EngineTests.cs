@@ -596,6 +596,35 @@ namespace TradeCopier.Tests
             }
         }
 
+        public static void Order_TurnedOffWhileOrphansAreCancelled()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                b.Place(b.M, OrderAction.Buy, 1, OrderType.Limit, 4990);
+                Order orphan = b.Place(b.F[0], OrderAction.Buy, 1, OrderType.Limit, 4985, name: "TCA_O_gone");
+                b.F[0].IgnoreCancels = true;
+                b.Engine = b.NewEngine(b.Settings); b.Engine.ToggleCopying(b);
+                b.Until(() => b.F[0].Cancels > 0, "cancel");
+                b.Engine.ToggleCopying(b);
+                b.Market.Post(() => b.Market.DoCancel(orphan)); b.Settle(300);
+                b.True(!b.Engine.GetStatus().Copying && !b.Engine.IsLocked, "stays off"); b.Eq(0, b.F[0].LiveOrders.Count, "nothing sent");
+            }
+        }
+
+        public static void Order_OrphanThatFillsWhileAdoptingIsCounted()
+        {
+            using (Bench b = OrderBench(1))
+            {
+                Order o = b.Place(b.M, OrderAction.Buy, 5, OrderType.Limit, 4990);
+                b.Fill(o, 2);
+                Order orphan = b.Place(b.F[0], OrderAction.Buy, 1, OrderType.Limit, 4985, name: "TCA_O_gone");
+                b.F[0].IgnoreCancels = true; b.F[0].FillLagMs = 150;
+                Task.Run(() => { b.Until(() => b.F[0].Cancels > 0, "cancel"); b.Fill(orphan, 1, false); });
+                b.Enable();
+                b.Fill(o); b.Fill(b.F[0].LiveOrders.Single()); b.Nets("same as master", 5);
+            }
+        }
+
         public static void Order_ExitCappedToFollowerPosition()
         {
             using (Bench b = OrderBench(1))
