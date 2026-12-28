@@ -374,12 +374,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     int target = ScaleTarget(GetMasterNet(kv.Key));
                     moves.AddRange(PlanMoves(kv.Value, target, states[kv.Key], "SYNC", 0, false));
                 }
+                if (moves.Count > 0)
+                    ClearLateExitsLocked();     // these moves already bring every follower into line
             }
 
-            if (moves.Count > 0)
-            {
-                lock (syncLock) { ClearLateExitsLocked(); }     // these moves already bring every follower into line
-            }
             SubmitMoves(moves);
             Log("=== RESET: " + moves.Count + " order(s) submitted ===");
 
