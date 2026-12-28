@@ -1,0 +1,118 @@
+# Sim test checklist
+
+Detailed steps for the [acceptance checklist](spec.md#acceptance-checklist). This version covers the engine, build
+step 2, through the temporary test window. Steps for the real window, settings and full logging come with those steps.
+
+**Sim accounts only.** V5 must be off on every account used here. The automated tests in `tests/` cover the same cases
+against a simulated NinjaTrader. These steps check what a simulation cannot: how NinjaTrader itself behaves.
+
+## Setup
+
+1. In NinjaTrader, have three simulation accounts: one Master (M) and two Followers (F1, F2). Add more under Control
+   Center > Accounts if needed. All start flat with no working orders.
+2. Open Control Center > New > Trade Copier. **Check that only simulation accounts are listed.** Stop if any other
+   account appears.
+3. In group Test 1 choose M as Master, and F1 and F2 as Followers. Use a liquid instrument, quantity 1 or 2.
+4. Trade M from a SuperDOM or Chart Trader. Watch the Positions and Orders tabs and the log in the test window.
+
+The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains account names, so do not share or commit it.
+
+## Execution Mode
+
+| # | Do | Expect |
+|---|---|---|
+| E1 | Copying on. M buys 2 at market | F1 and F2 long 2, orders tagged `TCA_COPY` |
+| E2 | M buys 1 more, then sells 2 | Followers long 3, then long 1 |
+| E3 | M sells 3 | Followers short 2, each in one order |
+| E4 | M goes flat | Followers flat, not OUT OF SYNC, Sent equals Filled |
+| E5 | Multiplier 2, then M buys 1 and goes flat | Followers long 2, then flat |
+| E6 | Max position 1, then M buys 2 and goes flat | Followers long 1, then flat |
+| E7 | Copying off, M buys 1 | Followers unchanged |
+
+## Order Mode
+
+| # | Do | Expect |
+|---|---|---|
+| O1 | Copying on. M places a buy limit, stop market, stop limit and MIT, away from the market | Same orders on both Followers |
+| O2 | Drag the limit on M, then cancel all four | Followers follow each change, then cancel |
+| O3 | M buys 1 at market with an ATM bracket (stop and target) | Followers long 1, each with a stop and a target sharing an OCO id |
+| O4 | Drag M's stop several times quickly | Followers' stops end at the same price |
+| O5 | Let M's target fill, with a Follower's target one tick further away so that it fills later | The Follower keeps both its stop and target until one fills (C03) |
+| O6 | M buys with a limit near the market plus a bracket, so that a Follower may fill later | Follower exits stay Held until it has a position |
+| O7 | Cancel one Follower order by hand | OUT OF SYNC |
+| O8 | With a limit working, copying off, then on | Warning that orders are still active, then they are re-linked, not duplicated |
+| O9 | Place a limit on M with copying off, then turn it on | Asked whether to adopt it |
+| O10 | With O3's bracket live: copying off, cancel the Followers' orders, copying on, adopt | Bracket is placed again, not rejected (C04) |
+| O11 | If a Follower order part-fills, move the Master's order | The rest follows. Note the order state NinjaTrader shows (C05) |
+| O12 | If a Master entry part-fills while copying is off, turn copying on and adopt | Follower gets only what it lacks and ends equal to M (C06) |
+| O13 | Auto-Correct off. M places a buy limit. Drag F1's copy well below it. Let M fill, then close M at market. Then drag F1's order up so that it fills | F1's order is left working. When it fills, F1 is closed at market once and ends flat (C13) |
+
+## Enable, RESET and claims
+
+| # | Do | Expect |
+|---|---|---|
+| R1 | Copying off. F1 buys 1 by hand. RESET | Preview shows F1 going flat. After Yes it is flat |
+| R2 | Same, with a stop on F1's position | Asked about the stop. Yes cancels it before F1 is flattened |
+| R3 | F1 long 1, turn copying on | Out-of-sync prompt. No leaves copying off |
+| R4 | Test 1 copying. In Test 2 use F1, press COPY and then RESET | Both refused, naming F1 |
+| R5 | Test 2 with its own Master and Follower, both groups on | Each Follower follows only its own Master |
+| R6 | Close and reopen the test window while copying | Warned on closing. Copying continues and shows on reopening |
+| R7 | Copying off, M flat, F1 long 1. Press RESET. While the preview is open, **sell** 1 on M, then Yes | RESET aborts, nothing sent, OUT OF SYNC (C02). If M buys 1 instead, F1 already matches: 0 orders and no abort |
+| R8 | M short 1, F1 long 1 with its own sell stop, copying off. Press RESET, Yes | Asked about the stop. It is cancelled, then F1 is short 1 (C10) |
+| R9 | Max Position 1, M short 1, F1 long 2 with its own sell stop, copying off. Press RESET, Yes | Not asked about the stop. Log says BLOCKED, F1 stays long 2, its stop still works, OUT OF SYNC (C11) |
+
+## Auto-Correct
+
+Turn it on with interval 3 and settle 1.
+
+| # | Do | Expect |
+|---|---|---|
+| A1 | Copying on, M flat, F1 buys 1 by hand | F1 flattened after about two checks |
+| A2 | M long 1, F1 buys 1 more by hand | F1 back to long 1 |
+| A3 | M long 1, F1 sells to flat by hand | Alert only, OUT OF SYNC, no order |
+| A4 | Same with Correct missed entries on | F1 back to long 1 |
+| A5 | Order Mode. M goes flat by its limit exit while F1's copy of it still works | F1's exit is cancelled, then F1 is flattened, never short (C09) |
+
+## Connections and shutdown
+
+| # | Do | Expect |
+|---|---|---|
+| C1 | Copying on, M long 1. Disconnect, then reconnect | Warning and OUT OF SYNC, no orders sent on disconnecting or reconnecting. RESET while disconnected is refused (C01) |
+| C2 | After C1, M buys 1 | Followers follow once. No old trade is copied again |
+| C3 | Order Mode with a limit working. Close and restart NinjaTrader | Copying is off. Turning it on offers to re-link or adopt |
+
+## Results
+
+**0.2.0, 2026-12-27 and 28.** Checked against the copier's log and NinjaTrader's own log.
+
+| Steps | Result |
+|---|---|
+| E1 to E7 | Passed |
+| O1 to O10 | Passed. O4's moves were about a second apart, so moves that overlap were not tested |
+| O11, O12 | **Open.** Need a part-filled order |
+| R1 to R8 | Passed |
+| A1 to A5 | Passed |
+| C1 to C3 | **Open.** Postponed until the data feed can be interrupted |
+
+**0.2.1.** Installed 2026-12-28. Sim tests **open**, postponed until there is time. Repeat E1, O3, O9, O10, R1, R2, R7, R8 and A1 to A5, and run O13 and R9.
+
+Quick run, 2026-12-28, checked against both logs. E1 to C06 ran on 0.2.1; O13 was repeated and the rest run on 0.2.2:
+
+| Steps | Result |
+|---|---|
+| E1, E4 | Passed |
+| O3, O4 | Passed. Moves were at least 0.7 s apart and accepted in about 0.1 s, so moves that overlap were not tested |
+| O9, O10 | Passed on the second run. The first did not count (the Master's orders were cancelled instead) |
+| C06 Orphans | Passed: copying off, Master limit cancelled, copying on, Orphans cancelled |
+| O13 | **Failed** on the first run (Follower left long, no flag), passed on the second. Fixed in 0.2.2, then passed 3 of 3 |
+| R1, R2, R8 | Passed |
+| R7 | Passed |
+| R9 | Passed |
+| A1, A5 | Passed. The Follower's target was moved well away from the Master's, not one tick |
+
+**0.2.2.** Installed 2026-12-28 and quick run complete. **Still open:** O11, O12 and C1 to C3. E2 to E7, O1, O2,
+O5 to O8, R3 to R6 and A2 to A4 were not repeated after 0.2.0. A Master exit filling while copying is being turned on or
+during a RESET (C12), and an Orphan that fills instead of cancelling, are covered only by automated tests.
+
+**0.2.3.** E1, O13 and a RESET of two flat Followers to a long Master passed, checked against both logs. The C12 fault fixed
+in 0.2.3 is covered only by its automated test.
