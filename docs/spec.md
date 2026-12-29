@@ -16,7 +16,8 @@ NinjaTrader that must be checked on the Windows PC before code relies on them.
 - Keep V5's threading rules: one worker thread per Copy Group, no NinjaTrader calls while the bookkeeping lock is held,
   and NinjaTrader event handlers that only capture data and hand it off.
 - This software sends live orders. Test on Sim accounts only until the whole checklist passes; until then the add-on
-  itself refuses other accounts. O11 and O12 are the exception: they need part fills, which Sim has not produced, and are watched in live use.
+  itself refuses other accounts. O11 and O12 are the exception: they need part fills, which Sim has not produced, and are
+  watched in live use.
 
 ## Deliverable
 

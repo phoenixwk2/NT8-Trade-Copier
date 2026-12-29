@@ -10,9 +10,9 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
-## 0.3.0 - 2026-12-28 - build step 3, the window (Sim check open: W1 to W12)
+## 0.3.0 - 2026-12-28 - build step 3, the window (Sim check: W1 to W3 passed, W4 to W12 open)
 
-**C15 - The production window, and Copy Groups that are saved**. Commits `facee8e` and the one with C15 in its subject. Branch
+**C15 - The production window, and Copy Groups that are saved**. Commits `facee8e`, `6cfc8d7` and `aea884a`. Branch
 `feat/copier-window`
 - Was: a temporary test window with two fixed groups. Nothing was saved, so after a restart every group was back in
   Execution Mode with default settings.
@@ -22,11 +22,14 @@ that change undone.
   setting ranges moved into `CopyGroupSettings`.
 - Questions are shown inside the copier window. A normal dialog could freeze charts that share its thread.
 - An unreadable settings file gives no groups and a message. A copy is kept before it is overwritten.
+- Found in the code review and fixed in `aea884a`, before the first Sim check. A save that failed on disk could not be
+  tried again: now the edits stay open and Save works again. A Follower listed twice in the file was still copied after
+  being unticked: now it is read once. Tests: `View_FailedDiskWriteCanBeSavedAgain`, `File_RepeatedFollowerIsReadOnce`.
 - Code: `src/Groups`, `src/Window`, `src/TradeCopierAddOn.cs`. Tests: `File_*`, `Groups_*`, `View_*`.
 - Watch: the title bar, workspaces and closing with NinjaTrader are not covered by the automated tests, only by W1 to W12.
 - Gone until build step 4: the live log. "Open log folder" opens the files.
 
-**C16 - Accounts that are not simulation accounts are refused**. Same commits
+**C16 - Accounts that are not simulation accounts are refused**. Commits `facee8e` and `6cfc8d7`
 - Was: the test window did not list them, and nothing else checked.
 - Now: turning a group on, or RESET, is also refused if the settings file names one. `AccountDirectory.SimulationOnly`
   lifts this once the acceptance checklist has passed.
