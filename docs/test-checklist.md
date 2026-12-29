@@ -90,7 +90,7 @@ Turn it on with interval 3 and settle 1.
 |---|---|
 | E1 to E7 | Passed |
 | O1 to O10 | Passed. O4's moves were about a second apart, so moves that overlap were not tested |
-| O11, O12 | **Open.** Need a part-filled order |
+| O11, O12 | **Not testable on Sim** (no part fills seen). To be watched in live use, see below |
 | R1 to R8 | Passed |
 | A1 to A5 | Passed |
 | C1 | Passed on 0.2.3 (2026-12-28), in Order Mode |
@@ -114,9 +114,20 @@ Quick run, 2026-12-28, checked against both logs. E1 to C06 ran on 0.2.1; O13 wa
 | R9 | Passed |
 | A1, A5 | Passed. The Follower's target was moved well away from the Master's, not one tick |
 
-**0.2.2.** Installed 2026-12-28 and quick run complete. **Still open:** O11 and O12. E2 to E7, O1, O2,
+**0.2.2.** Installed 2026-12-28 and quick run complete. **Still open then:** O11 and O12. E2 to E7, O1, O2,
 O5 to O8, R3 to R6 and A2 to A4 were not repeated after 0.2.0. A Master exit filling while copying is being turned on or
 during a RESET (C12), and an Orphan that fills instead of cancelling, are covered only by automated tests.
 
 **0.2.3.** E1, O13 and a RESET of two flat Followers to a long Master passed, checked against both logs. The C12 fault fixed
 in 0.2.3 is covered only by its automated test.
+
+## Watched in live use
+
+O11 and O12 need a part-filled order. The automated tests cover C05 and C06 against the simulated NinjaTrader, but how
+NinjaTrader and the broker treat a part-filled order is not confirmed. The first times it happens live:
+
+- **O11, a Follower's order part-fills.** After moving or resizing the Master's order, check in the Orders tab that the
+  Follower's order followed and was not rejected. Note the order state shown.
+- **O12, copying is turned on and a part-filled Master entry is adopted.** Check that each Follower ends equal to M.
+- If either is wrong, check every account's position and working orders, fix them by hand or with RESET, and keep that
+  day's copier log and NinjaTrader log.
