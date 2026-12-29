@@ -100,7 +100,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             s.AutoCorrectSettleSec = Read(e, "autoCorrectSettleSec", s.AutoCorrectSettleSec);
             s.AutoCorrectMaxAttempts = Read(e, "autoCorrectMaxAttempts", s.AutoCorrectMaxAttempts);
             s.AutoCorrectCooldownSec = Read(e, "autoCorrectCooldownSec", s.AutoCorrectCooldownSec);
-            s.FollowerAccounts = e.Elements("Follower").Select(f => Read(f, "name", string.Empty)).ToList();
+            s.FollowerAccounts = e.Elements("Follower").Select(f => Read(f, "name", string.Empty)).Distinct().ToList();
             return s;
         }
 

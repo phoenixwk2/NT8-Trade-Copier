@@ -260,8 +260,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             CopyEngine engine = editor.Engine;
             bool applied;
             string problem = groups.Save(engine, value, out applied);
-            if (applied) Show(engine);
-            if (problem != null) Warn(problem);
+            if (problem == null) Show(engine);
+            // Written to disk or not, the edits stay open after a problem, so that Save can be tried again
+            else Warn(applied ? problem + "\n\nPress Save to try again, or Discard to go on without it." : problem);
         }
 
         private void OnRemove()

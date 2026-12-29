@@ -82,6 +82,16 @@ namespace TradeCopier.Tests
             }
         }
 
+        // Otherwise unticking the account would remove only one of them, and it would still be copied
+        public static void File_RepeatedFollowerIsReadOnce()
+        {
+            using (Folder f = new Folder("<TradeCopier version='1'><CopyGroup name='A'><Follower name='F1'/><Follower name='F2'/><Follower name='F1'/></CopyGroup></TradeCopier>"))
+            {
+                string problem;
+                Eq("F1,F2", string.Join(",", new SettingsFile(f.File).Load(out problem).Single().FollowerAccounts), "Followers");
+            }
+        }
+
         public static void File_UnreadableIsKeptWhenOverwritten()
         {
             foreach (string bad in new[]

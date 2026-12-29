@@ -250,6 +250,26 @@ namespace TradeCopier.Tests
             });
         }
 
+        public static void View_FailedDiskWriteCanBeSavedAgain()
+        {
+            OnUiThread(() =>
+            {
+                using (Ui ui = new Ui())
+                {
+                    ui.Type("Max position", "2");
+                    using (new FileStream(ui.SettingsPath, FileMode.Open, FileAccess.Read, FileShare.None))
+                    {
+                        string text = ui.ClickAndAnswer("Save", "OK").Single();
+                        True(text.Contains("could not be written"), "warning: " + text);
+                    }
+                    ui.Pump();
+                    ui.Click("Save");
+                    True(File.ReadAllText(ui.SettingsPath).Contains("maxPositionPerAccount=\"2\""), "written the second time");
+                    True(!ui.View.HasUnsavedChanges, "nothing left to save");
+                }
+            });
+        }
+
         public static void View_DiscardBringsSavedValuesBack()
         {
             OnUiThread(() =>
