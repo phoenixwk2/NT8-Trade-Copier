@@ -30,6 +30,12 @@ Branch `feat/logging`. How orders are copied is unchanged.
 - Watch: whether NinjaTrader shows anything more than a line in the Log tab for an error. Its code for this cannot be read.
   An order that stays stuck gives a warning at every Auto-Correct check, so it now repeats in the Log tab too.
 
+**C19 - Some answers to questions were not logged** (25)
+- Was: turning copying on although Followers did not match, cancelling orders before a RESET, and the answers when closing
+  the window left no line saying what was chosen. V5 had the same gap in the first two.
+- Now: the window logs every question's title and the button that was clicked. Debug adds the question's text.
+- Code: `Ask` in `src/Window/CopierView.cs`. Tests: `View_AnswersAreLogged`.
+
 ## 0.3.1 - 2026-12-28 - found in Sim test W10 (Sim check: W6 and W10 passed)
 
 **C17 - No question while NinjaTrader is closing**. Commit `0ad3d69`. Branch `feat/copier-window`

@@ -625,6 +625,31 @@ namespace TradeCopier.Tests
             });
         }
 
+        public static void View_AnswersAreLogged()
+        {
+            OnUiThread(() =>
+            {
+                using (Ui ui = new Ui())
+                {
+                    string name = ui.B.Settings.Name;
+                    ui.B.SetPosition(ui.B.F[0], 1);
+                    ui.ClickAndAnswer("Copying for " + name, "No");
+                    ui.ClickAndAnswer("Copying for " + name, "Yes");
+                    ui.Until(() => ui.Engine().GetStatus().Copying, "copying");
+                    ui.Answering(() => ui.View.ConfirmClose(), "Keep open");
+                    string log = null;
+                    ui.Until(() => { log = LogTests.Read(ui.Groups.Log.Folder); return log.Contains("Keep open"); }, "log lines");
+                    foreach (string line in new[]
+                    {
+                        "[" + name + "] Asked 'Trade Copier - Followers Out Of Sync', answered: No",
+                        "[" + name + "] Asked 'Trade Copier - Followers Out Of Sync', answered: Yes",
+                        "Asked 'Trade Copier - Close While Copying', answered: Keep open"
+                    })
+                        True(log.Contains(line), "missing: " + line + "\n" + log);
+                }
+            });
+        }
+
         // ---------------------------------------------------------------- pictures
 
         /// <summary>Draws the window's main states to PNG files, to be looked at. Run with: render folder</summary>

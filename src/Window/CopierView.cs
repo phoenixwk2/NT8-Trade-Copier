@@ -306,9 +306,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         {
             List<string> copying = engines.Where(e => e.GetStatus().Copying || e.GetStatus().Enabling).Select(e => e.GetSettings().Name).ToList();
             if (copying.Count > 0 && Ask("Copying stays ON after this window closes.\n\nStill copying: " + string.Join(", ", copying)
-                    + "\n\nClose the window anyway?", "Trade Copier", 1, "Close window", "Keep open") != 0) return false;
+                    + "\n\nClose the window anyway?", "Trade Copier - Close While Copying", 1, "Close window", "Keep open") != 0) return false;
             return !editor.IsDirty || Ask("The changes to " + editor.Engine.GetSettings().Name + " were not saved.\n\nClose the window without saving them?",
-                "Trade Copier", 1, "Close window", "Keep open") == 0;
+                "Trade Copier - Close Without Saving", 1, "Close window", "Keep open") == 0;
         }
 
         #endregion
@@ -390,6 +390,13 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 Children.Remove(veil);
                 body.IsHitTestVisible = true;
                 question = null;
+            }
+            if (buttons.Length > 1)
+            {
+                string about = askingFor != null ? "[" + askingFor + "] " : string.Empty;
+                groups.Log.Write(LogKind.Info, about + "Asked '" + caption + "', answered: " + buttons[q.Answer]);
+                if (groups.Log.DebugOn)
+                    groups.Log.Write(LogKind.Debug, about + "DEBUG The question was: " + string.Join(" / ", text.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries).Select(l => l.Trim())));
             }
             return q.Answer;
         }
