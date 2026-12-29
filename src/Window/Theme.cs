@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -71,6 +72,20 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 VerticalAlignment = VerticalAlignment.Center,
                 Child = Label(text, color)
             };
+        }
+
+        /// <summary>A group's copying state, with Out of Sync beside it if it is.</summary>
+        public static List<Border> StatusPills(CopyStatus st, bool resetting)
+        {
+            List<Border> pills = new List<Border>
+            {
+                st.Copying ? Pill("Copying", Green, GreenBack)
+                    : st.Enabling ? Pill("Enabling\u2026", BlueText, BlueBack)
+                    : resetting ? Pill("RESET running", BlueText, BlueBack)
+                    : Pill("Off", Text, GrayBack)
+            };
+            if (st.OutOfSync) pills.Add(Pill("\u26A0 Out of Sync", Amber, AmberBack));
+            return pills;
         }
 
         #endregion

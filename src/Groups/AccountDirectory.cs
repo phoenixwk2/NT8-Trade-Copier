@@ -15,9 +15,18 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         public static SortedDictionary<string, bool> Read()
         {
             SortedDictionary<string, bool> result = new SortedDictionary<string, bool>(StringComparer.Ordinal);
-            foreach (Account a in All().Where(IsAllowed))
-                result[a.Name] = a.Connection != null && a.Connection.Status == ConnectionStatus.Connected;
+            foreach (Account a in Allowed()) result[a.Name] = IsConnected(a);
             return result;
+        }
+
+        public static List<Account> Allowed()
+        {
+            return All().Where(IsAllowed).ToList();
+        }
+
+        public static bool IsConnected(Account a)
+        {
+            return a.Connection != null && a.Connection.Status == ConnectionStatus.Connected;
         }
 
         /// <summary>False also for an account that is not in the list.</summary>

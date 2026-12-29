@@ -26,8 +26,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private readonly GroupEditor editor = new GroupEditor();
         private readonly TextBlock noGroup = Theme.Label("Add a Copy Group to choose its Master, Followers and settings.", Theme.Dim);
         private readonly TextBlock loadProblem = Theme.Label("", Theme.Amber);
+        private readonly Button dashboardTab = Theme.Tab("Dashboard");
         private readonly Button groupsTab = Theme.Tab("Copy Groups");
         private readonly Button loggingTab = Theme.Tab("Logging");
+        private readonly DashboardTab dashboard;
         private readonly LoggingTab logging;
         private readonly Grid groupsBody = new Grid();
         private readonly Grid body = new Grid { Margin = new Thickness(10) };
@@ -46,11 +48,12 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             this.groups = groups;
             Background = Theme.Outer;
             UseLayoutRounding = true;
+            dashboard = new DashboardTab(groups);
             logging = new LoggingTab(groups);
             Build();
-            ShowTab(false);
+            ShowTab(groups.Engines.Count > 0 ? dashboardTab : groupsTab);
 
-            strip.RowClicked += e => { ShowTab(false); Select(e); };
+            strip.RowClicked += e => { ShowTab(groupsTab); Select(e); };
             strip.ToggleClicked += OnToggle;
             strip.ResetClicked += OnReset;
             editor.Edited += Refresh;
@@ -58,17 +61,21 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             editor.DiscardClicked += () => Show(editor.Engine);
             editor.RemoveClicked += OnRemove;
             addButton.Click += (s, e) => OnAdd();
-            groupsTab.Click += (s, e) => ShowTab(false);
-            loggingTab.Click += (s, e) => ShowTab(true);
+            foreach (Button tab in new[] { dashboardTab, groupsTab, loggingTab })
+                tab.Click += (s, e) => ShowTab((Button)s);
             logging.DebugChanged += Refresh;
             logging.OpenFolderClicked += OpenLogFolder;
 
             groups.Changed += PostReload;
             Reload();
 
-            // Connections and the end of the RESET lockout. Copy status changes are shown at once, by StatusChanged.
+            // The Dashboard's figures, connections and the end of the RESET lockout. Copy status changes are shown at once, by StatusChanged.
             timer = new DispatcherTimer(DispatcherPriority.Background, Dispatcher) { Interval = TimeSpan.FromSeconds(1) };
-            timer.Tick += (s, e) => Refresh();
+            timer.Tick += (s, e) =>
+            {
+                Refresh();
+                dashboard.Refresh();
+            };
             timer.Start();
         }
 
@@ -78,6 +85,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             detached = true;
             timer.Stop();
             logging.Detach();
+            dashboard.Detach();
             groups.Changed -= PostReload;
             foreach (CopyEngine e in engines) e.StatusChanged -= PostRefresh;
             if (question != null) question.Close(question.SafeAnswer);
@@ -102,6 +110,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             Theme.Place(body, loadProblem, 1, 0);
 
             StackPanel tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+            tabs.Children.Add(dashboardTab);
             tabs.Children.Add(groupsTab);
             tabs.Children.Add(loggingTab);
             Theme.Place(body, tabs, 2, 0);
@@ -117,6 +126,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             Theme.Place(groupsBody, noGroup, 0, 1);
             Theme.Place(groupsBody, editor, 0, 1);
             Grid tabBodies = new Grid();
+            tabBodies.Children.Add(dashboard);
             tabBodies.Children.Add(groupsBody);
             tabBodies.Children.Add(logging);
             Theme.Place(body, Theme.Box(tabBodies), 3, 0);
@@ -131,13 +141,19 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         #region Showing
 
-        private void ShowTab(bool showLogging)
+        private void ShowTab(Button tab)
         {
-            groupsBody.Visibility = showLogging ? Visibility.Collapsed : Visibility.Visible;
-            logging.Visibility = showLogging ? Visibility.Visible : Visibility.Collapsed;
-            Theme.SelectTab(groupsTab, !showLogging);
-            Theme.SelectTab(loggingTab, showLogging);
+            ShowTab(dashboardTab, dashboard, tab);
+            ShowTab(groupsTab, groupsBody, tab);
+            ShowTab(loggingTab, logging, tab);
             logging.Refresh();
+            dashboard.Refresh();
+        }
+
+        private static void ShowTab(Button tab, UIElement content, Button chosen)
+        {
+            content.Visibility = tab == chosen ? Visibility.Visible : Visibility.Collapsed;
+            Theme.SelectTab(tab, tab == chosen);
         }
 
         private void PostReload() { Dispatcher.InvokeAsync(Reload); }
@@ -203,6 +219,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             addButton.IsEnabled = !editor.IsDirty;
             loggingTab.Content = groups.Log.DebugOn ? "Logging (debug on)" : "Logging";
             logging.Refresh();
+            dashboard.RefreshIfChanged();
             ShowGroupList();
         }
 

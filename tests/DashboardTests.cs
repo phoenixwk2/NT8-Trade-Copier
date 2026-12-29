@@ -149,5 +149,302 @@ namespace TradeCopier.Tests
                 Near(3, b.Figures.Read().AverageSlippage, "against the full average");
             }
         }
+
+        // ---------------------------------------------------------------- trades
+
+        private static readonly DateTime Start = Utc(12, 28, 23);
+        private static int fillId;
+
+        private static Fill F(int minute, int signed, double price, double cost = 0, string instrument = "ES")
+        {
+            return new Fill { Id = "x" + Interlocked.Increment(ref fillId), Instrument = instrument, Signed = signed, Price = price, PointValue = 50, Cost = cost, Utc = Start.AddMinutes(minute) };
+        }
+
+        private static TradeStats Trades(int positionNow, params Fill[] fills)
+        {
+            return TradeStats.Calculate(fills, new Dictionary<string, int> { { "ES", positionNow } }, Start);
+        }
+
+        public static void Trades_AllFigures()
+        {
+            // +100, -50, -100, +200, 0
+            TradeStats t = Trades(0, F(1, 1, 5000), F(2, -1, 5002), F(3, -1, 5000), F(4, 1, 5001), F(5, 1, 5000), F(6, -1, 4998),
+                F(7, 1, 5000), F(8, -1, 5004), F(9, 1, 5000), F(10, -1, 5000));
+            Eq(5, t.Trades, "trades");
+            Near(0.4, t.WinRate, "win rate, the even trade is not a win");
+            Near(2, t.ProfitFactor, "profit factor");
+            Near(150, t.AverageWin, "average win");
+            Near(-75, t.AverageLoss, "average loss");
+            Near(30, t.Expectancy, "expectancy");
+            Near(-150, t.MaxDrawdown, "drawdown");
+        }
+
+        public static void Trades_NoneOrOnlyWins()
+        {
+            TradeStats none = Trades(1, F(1, 1, 5000));
+            Eq(0, none.Trades, "an open position is not a trade");
+            True(none.WinRate == null && none.ProfitFactor == null && none.AverageWin == null && none.AverageLoss == null && none.Expectancy == null, "blank without trades");
+            TradeStats wins = Trades(0, F(1, 1, 5000), F(2, -1, 5001));
+            True(double.IsPositiveInfinity(wins.ProfitFactor.Value) && wins.AverageLoss == null && wins.MaxDrawdown == 0, "only wins");
+            Near(-50, Trades(0, F(1, 1, 5000), F(2, -1, 4999)).MaxDrawdown, "a first loss counts from zero");
+        }
+
+        public static void Trades_PartsAreOneTrade()
+        {
+            TradeStats t = Trades(0, F(1, 1, 5000), F(2, 2, 5003), F(3, -1, 5004), F(4, -2, 5005));
+            Eq(1, t.Trades, "trades");
+            Near(400, t.Won, "result");      // 5004 + 2 x 5005 - 5000 - 2 x 5003 = 8 points
+        }
+
+        public static void Trades_ReversalEndsOneAndStartsAnother()
+        {
+            TradeStats t = Trades(0, F(1, 1, 5000, 2), F(2, -3, 5010, 6), F(3, 2, 5020, 4));
+            Eq(2, t.Trades, "trades");
+            Near(500 - 2 - 2, t.Won, "long, with a third of the reversal's cost");
+            Near(-1000 - 4 - 4, t.Lost, "short, with the other two thirds");
+        }
+
+        public static void Trades_CostCanTurnAWinIntoALoss()
+        {
+            TradeStats t = Trades(0, F(1, 1, 5000, 10), F(2, -1, 5000.25, 10));
+            Eq(1, t.Losses, "losses");
+            Near(-7.5, t.Lost, "after cost");
+        }
+
+        public static void Trades_OnlyThoseThatEndToday()
+        {
+            TradeStats t = Trades(0, F(-30, 1, 5000), F(-20, -1, 5100), F(-10, 1, 5000), F(10, -1, 5001));
+            Eq(1, t.Trades, "trades");
+            Near(50, t.Won, "the overnight trade, with yesterday's entry");
+        }
+
+        public static void Trades_UnknownEntryIsLeftOut()
+        {
+            // Long 2 from before the first known fill
+            TradeStats t = Trades(0, F(1, -2, 5000), F(2, 1, 5000), F(3, -1, 5001));
+            Eq(1, t.Trades, "only the trade whose entry is known");
+            Near(50, t.Won, "its result");
+            t = Trades(1, F(1, -1, 5000), F(2, 1, 5000));
+            Eq(0, t.Trades, "sold to flat and bought again: the first is unknown, the second is open");
+        }
+
+        public static void Trades_InstrumentsAreSeparateAndRepeatsCountOnce()
+        {
+            Fill again = F(4, -1, 5002);
+            TradeStats t = Trades(0, F(1, 1, 5000), F(2, -1, 100, 0, "NQ"), F(3, 1, 101, 0, "NQ"), again, again);
+            Eq(2, t.Trades, "trades");
+            Near(100, t.Won, "ES");
+            Near(-50, t.Lost, "NQ");
+        }
+
+        public static void Trades_EmptyAndReusedIdsAreNotRepeats()
+        {
+            Fill[] f = { F(-60, 1, 5000), F(-50, -1, 5001), F(1, 1, 5000), F(2, -1, 5001), F(3, 1, 5000), F(4, -1, 5001) };
+            f[0].Id = f[2].Id = "1";
+            f[1].Id = f[3].Id = "2";
+            f[4].Id = f[5].Id = "";
+            Eq(2, Trades(0, f).Trades, "today's trades");
+        }
+
+        public static void Trades_OrderOfTheListDoesNotMatter()
+        {
+            TradeStats t = Trades(0, F(2, -1, 5001), F(1, 1, 5000));
+            Near(50, t.Won, "bought first, by time");
+        }
+
+        // ---------------------------------------------------------------- reading accounts
+
+        private sealed class Desk : IDisposable
+        {
+            private readonly string dir = Path.Combine(Path.GetTempPath(), "TradeCopierTests-" + Guid.NewGuid().ToString("N"));
+            public readonly Bench B = new Bench();
+            public readonly CopyGroups Groups;
+            public DashboardReader Reader;
+            public DateTime? Now;
+
+            public Desk()
+            {
+                Groups = new CopyGroups(dir, "test");
+                Reader = new DashboardReader(Groups, () => Now ?? DateTime.UtcNow);
+                AddGroup(B.Settings);
+            }
+
+            public CopyEngine AddGroup(CopyGroupSettings s)
+            {
+                CopyEngine e;
+                Groups.Add(out e);
+                bool applied;
+                string problem = Groups.Save(e, s, out applied);
+                True(applied, "save: " + problem);
+                return e;
+            }
+
+            public void TurnOn()
+            {
+                CopyEngine e = Groups.Engines[0];
+                B.Engine = e;
+                Groups.Toggle(e, B);
+                B.Until(() => e.GetStatus().Copying, "copying");
+                B.Settle();
+            }
+
+            public void Money(Account a, double unrealized, double realized, double balance)
+            {
+                a.Money[AccountItem.UnrealizedProfitLoss] = unrealized;
+                a.Money[AccountItem.RealizedProfitLoss] = realized;
+                a.Money[AccountItem.CashValue] = balance;
+            }
+
+            public void Dispose()
+            {
+                Groups.Dispose();
+                B.Dispose();
+                Directory.Delete(dir, true);
+            }
+        }
+
+        public static void Read_MoneyBlankWhenMissingAndTotalled()
+        {
+            using (Desk d = new Desk())
+            {
+                DashboardData none = d.Reader.Read();
+                True(none.TotalPnl == null && none.AccountsWithPnl == 0 && none.Accounts == 3, "no figures at all");
+
+                d.Money(d.B.M, 10, 20, 50000);
+                d.Money(d.B.F[0], -5, 0, 25000);
+                d.B.F[1].Money[AccountItem.RealizedProfitLoss] = 99;
+                DashboardData r = d.Reader.Read();
+                Near(25, r.TotalPnl, "total of the accounts that have both parts");
+                Eq(2, r.AccountsWithPnl, "accounts in it");
+                AccountFigures m = r.Groups[0].Accounts[0].Figures;
+                Near(30, m.TotalPnl, "Master's total");
+                Near(50000, m.Balance, "balance");
+                AccountFigures f2 = r.Groups[0].Accounts[2].Figures;
+                True(f2.Unrealized == null && f2.TotalPnl == null && f2.Balance == null, "missing stays blank");
+
+                d.B.F[0].Connection.Set(ConnectionStatus.ConnectionLost);
+                r = d.Reader.Read();
+                True(r.Groups[0].Accounts[1].Figures.TotalPnl == null, "figures of a lost connection are old");
+                Near(30, r.TotalPnl, "total without it");
+                d.B.F[0].Connection.Set(ConnectionStatus.Connected);
+                d.B.F[0].Denomination = Currency.Euro;
+                r = d.Reader.Read();
+                True(r.TotalPnl == null && r.MixedCurrencies, "different currencies are not added up");
+            }
+        }
+
+        public static void Read_AccountInTwoGroupsCountsOnce()
+        {
+            using (Desk d = new Desk())
+            {
+                CopyGroupSettings second = new CopyGroupSettings { Name = "Second", MasterAccount = d.B.F[0].Name };
+                second.FollowerAccounts.Add(d.B.F[1].Name);
+                second.FollowerAccounts.Add("Unknown account");
+                d.AddGroup(second);
+                foreach (Account a in d.B.F.Concat(new[] { d.B.M })) d.Money(a, 1, 1, 1);
+                DashboardData r = d.Reader.Read();
+                Near(6, r.TotalPnl, "total");
+                Eq(4, r.Accounts, "accounts");
+                Eq("3,3", string.Join(",", r.Groups.Select(g => g.Accounts.Count)), "shown under each group");
+                True(!r.Groups[1].Accounts[2].Figures.Connected, "an unknown account is not connected");
+            }
+        }
+
+        public static void Read_InSyncOnlyWhileCopying()
+        {
+            using (Desk d = new Desk())
+            {
+                Bench b = d.B;
+                CopyGroupSettings s = d.Groups.Engines[0].GetSettings();
+                s.UseQuantityMultiplier = true;
+                s.QuantityMultiplier = 2;
+                bool applied;
+                d.Groups.Save(d.Groups.Engines[0], s, out applied);
+                b.SetPosition(b.F[0], 1);
+                DashboardData r = d.Reader.Read();
+                Eq(0, r.CopyingFollowers, "Followers while off");
+                True(r.Groups[0].Accounts[1].Targets == null, "no target while off");
+                b.SetPosition(b.F[0], 0);
+
+                d.TurnOn();
+                b.Place(b.M, OrderAction.Buy, 1);
+                r = d.Reader.Read();
+                Eq("2 of 2", r.InSync + " of " + r.CopyingFollowers, "in sync");
+                DashboardAccount f1 = r.Groups[0].Accounts[1];
+                Eq(2, f1.Target(b.Es.FullName), "target with the multiplier");
+
+                b.SetPosition(b.F[0], 1);
+                Eq(1, d.Reader.Read().InSync, "one short");
+                b.SetPosition(b.F[0], 2);
+                b.Market.Post(() => FakeMarket.SetPosition(b.F[1], b.Nq, 1));
+                b.Settle();
+                r = d.Reader.Read();
+                Eq(1, r.InSync, "a stray in another instrument");
+                Eq(2, r.Groups[0].Accounts[2].Instruments.Count(), "instruments listed");
+                b.Market.Post(() => FakeMarket.SetPosition(b.F[1], b.Nq, 0));
+                b.Settle();
+                b.M.Connection.Set(ConnectionStatus.ConnectionLost);
+                r = d.Reader.Read();
+                Eq("0 of 2", r.InSync + " of " + r.CopyingFollowers, "unknown while the Master is disconnected");
+                b.M.Connection.Set(ConnectionStatus.Connected);
+                b.F[0].Connection.Set(ConnectionStatus.ConnectionLost);
+                Eq(1, d.Reader.Read().InSync, "a disconnected Follower is not in sync");
+            }
+        }
+
+        public static void Read_WorkingOrders()
+        {
+            using (Desk d = new Desk())
+            {
+                d.B.Place(d.B.M, OrderAction.Buy, 1, OrderType.Limit, 4990);
+                d.B.Place(d.B.M, OrderAction.Sell, 1, OrderType.StopMarket, 0, 4980);
+                Order gone = d.B.Place(d.B.M, OrderAction.Buy, 1, OrderType.Limit, 4991);
+                d.B.M.Cancel(new[] { gone });
+                d.B.Settle();
+                Eq(2, d.Reader.Read().Groups[0].Accounts[0].Figures.WorkingOrders, "working orders");
+            }
+        }
+
+        public static void Read_TradesOfTheDayFromExecutions()
+        {
+            using (Desk d = new Desk())
+            {
+                d.B.M.CommissionEach = 2;
+                d.Reader.Read();
+                d.B.Place(d.B.M, OrderAction.Buy, 1);
+                d.B.Es.Last = 5001;
+                d.B.Place(d.B.M, OrderAction.Sell, 1);
+                lock (d.B.M.Executions) d.B.M.Executions.Add(new Execution { ExecutionId = "sod", IsSod = true, Instrument = d.B.Es, MarketPosition = MarketPosition.Long, Quantity = 5, Price = 1 });
+                Func<TradeStats> master = () => d.Reader.Read().Groups[0].Accounts[0].Figures.Trades;
+                Eq(0, master().Trades, "not before two reads agree");
+                TradeStats t = master();
+                Eq(1, t.Trades, "trades");
+                Near(46, t.Won, "50 less two commissions; the start-of-day entry is not a fill");
+                d.Now = DateTime.UtcNow.AddDays(1);
+                master();
+                Eq(0, master().Trades, "the next day");
+            }
+        }
+
+        // The execution is listed before the position it leads to
+        public static void Read_HalfShownFillDoesNotDisturbTheTrades()
+        {
+            using (Desk d = new Desk())
+            {
+                Bench b = d.B;
+                b.Place(b.M, OrderAction.Buy, 1);
+                b.Es.Last = 5001;
+                b.Place(b.M, OrderAction.Sell, 1);
+                Func<TradeStats> master = () => d.Reader.Read().Groups[0].Accounts[0].Figures.Trades;
+                Eq(1, master().Trades, "first read");
+                Execution early = new Execution { ExecutionId = "early", Instrument = b.Es, MarketPosition = MarketPosition.Long, Quantity = 1, Price = 5001, Time = b.M.Executions.Last().Time.AddSeconds(1) };
+                lock (b.M.Executions) b.M.Executions.Add(early);
+                Eq(1, master().Trades, "while the position is behind");
+                b.SetPosition(b.M, 1);
+                Eq(1, master().Trades, "when it shows");
+                Eq(1, master().Trades, "and after");
+                Near(50, master().Won, "result");
+            }
+        }
     }
 }
