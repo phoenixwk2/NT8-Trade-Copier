@@ -1,4 +1,6 @@
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 {
@@ -8,9 +10,43 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         Order     = 1
     }
 
+    /// <summary>The name and allowed range of one numeric setting.</summary>
+    public sealed class SettingLimit
+    {
+        public readonly string Name;
+        public readonly double Min;
+        public readonly double Max;
+
+        public SettingLimit(string name, double min, double max)
+        {
+            Name = name;
+            Min = min;
+            Max = max;
+        }
+
+        public string RangeText
+        {
+            get { return Min.ToString(CultureInfo.InvariantCulture) + " to " + Max.ToString(CultureInfo.InvariantCulture); }
+        }
+
+        /// <summary>Returns what is wrong with the value, or null.</summary>
+        public string Check(double value)
+        {
+            return value >= Min && value <= Max ? null : Name + " must be " + RangeText + ".";
+        }
+    }
+
     /// <summary>One Copy Group's accounts and settings. The engine works from its own copy.</summary>
     public sealed class CopyGroupSettings
     {
+        public static readonly SettingLimit MultiplierLimit  = new SettingLimit("Quantity multiplier", 0.1, 10);
+        public static readonly SettingLimit MaxPositionLimit = new SettingLimit("Max position per account", 1, 1000);
+        public static readonly SettingLimit ThrottleLimit    = new SettingLimit("Modify throttle (ms)", 100, 5000);
+        public static readonly SettingLimit IntervalLimit    = new SettingLimit("Auto-Correct interval (s)", 3, 900);
+        public static readonly SettingLimit SettleLimit      = new SettingLimit("Auto-Correct settle time (s)", 1, 60);
+        public static readonly SettingLimit AttemptsLimit    = new SettingLimit("Auto-Correct max attempts", 1, 5);
+        public static readonly SettingLimit CooldownLimit    = new SettingLimit("Auto-Correct cooldown (s)", 10, 600);
+
         public string Name = "Copy Group";
         public string MasterAccount = string.Empty;
         public List<string> FollowerAccounts = new List<string>();
@@ -35,21 +71,26 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return c;
         }
 
-        /// <summary>Returns what is out of range, or null. The engine checks the Order Mode multiplier rule itself.</summary>
-        public string Validate()
+        /// <summary>False if Order Mode would have to copy part of a contract.</summary>
+        public bool MultiplierFitsMode
         {
-            if (!(QuantityMultiplier >= 0.1 && QuantityMultiplier <= 10.0)) return "Quantity multiplier must be 0.1 to 10.";
-            return Range("Max position per account", MaxPositionPerAccount, 1, 1000)
-                ?? Range("Modify throttle (ms)", ModifyThrottleMs, 100, 5000)
-                ?? Range("Auto-Correct interval (s)", AutoCorrectIntervalSec, 3, 900)
-                ?? Range("Auto-Correct settle time (s)", AutoCorrectSettleSec, 1, 60)
-                ?? Range("Auto-Correct max attempts", AutoCorrectMaxAttempts, 1, 5)
-                ?? Range("Auto-Correct cooldown (s)", AutoCorrectCooldownSec, 10, 600);
+            get
+            {
+                return Mode != CopyGroupMode.Order || !UseQuantityMultiplier
+                       || Math.Abs(QuantityMultiplier - Math.Round(QuantityMultiplier)) <= 1e-9;
+            }
         }
 
-        private static string Range(string name, int value, int min, int max)
+        /// <summary>Returns what is out of range, or null. MultiplierFitsMode is checked separately.</summary>
+        public string Validate()
         {
-            return value < min || value > max ? name + " must be " + min + " to " + max + "." : null;
+            return MultiplierLimit.Check(QuantityMultiplier)
+                ?? MaxPositionLimit.Check(MaxPositionPerAccount)
+                ?? ThrottleLimit.Check(ModifyThrottleMs)
+                ?? IntervalLimit.Check(AutoCorrectIntervalSec)
+                ?? SettleLimit.Check(AutoCorrectSettleSec)
+                ?? AttemptsLimit.Check(AutoCorrectMaxAttempts)
+                ?? CooldownLimit.Check(AutoCorrectCooldownSec);
         }
     }
 }

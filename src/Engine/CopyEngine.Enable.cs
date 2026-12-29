@@ -36,8 +36,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             bool orderMode = CopyMode == ModeOrder;
 
-            if (orderMode && UseQuantityMultiplier
-                && Math.Abs(QuantityMultiplier - Math.Round(QuantityMultiplier)) > 1e-9)
+            if (!settings.MultiplierFitsMode)
             {
                 Warn(prompts, "Order Mode requires a WHOLE-NUMBER Quantity Multiplier (for example 1, 2 or 3). Current value: "
                      + QuantityMultiplier.ToString("0.##") + ".\n\nChange it in the group's settings, or switch to Execution Mode.");

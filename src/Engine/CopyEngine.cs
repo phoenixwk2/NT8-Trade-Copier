@@ -174,6 +174,22 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             Connection.ConnectionStatusUpdate += OnConnectionStatusUpdate;
         }
 
+        /// <summary>
+        /// Disposes the engine, unless the group is locked or a copy sent before copying was turned off is still
+        /// working: those are followed to the end.
+        /// </summary>
+        public bool TryClose()
+        {
+            if (!TryBeginCommand()) return false;
+            try
+            {
+                if (IsLocked || HasWorkingCopierOrders()) return false;
+                Dispose();
+                return true;
+            }
+            finally { EndCommand(); }
+        }
+
         public void Dispose()
         {
             if (terminated) return;
