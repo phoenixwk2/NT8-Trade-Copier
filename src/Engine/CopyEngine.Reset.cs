@@ -123,13 +123,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             List<LeftoverOrder> cancelFirst = null;
             if (unmanaged.Count > 0)
             {
-                List<string> unmanagedLines = new List<string>();
-                foreach (LeftoverOrder lo in unmanaged)
-                    unmanagedLines.Add("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
-
                 PromptAnswer choice = prompts.AskYesNoCancel(
                     unmanaged.Count + " follower order(s) are still working that RESET would leave behind (Trade Copier orders, and exit-side orders such as ATM stops/targets on positions being flattened or reversed):\n\n"
-                    + FormatLines(unmanagedLines)
+                    + FormatLines(LeftoverLines(unmanaged))
                     + "\nRESET uses market orders, so these could fill afterwards and open or add to a position.\n\n"
                     + "YES = cancel them, then sync\nNO = sync without cancelling them\nCANCEL = abort RESET",
                     "Trade Copier - Unmanaged Follower Orders");

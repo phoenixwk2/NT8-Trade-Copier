@@ -28,6 +28,7 @@ The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains acco
 | E5 | Multiplier 2, then M buys 1 and goes flat | Followers long 2, then flat |
 | E6 | Max position 1, then M buys 2 and goes flat | Followers long 1, then flat |
 | E7 | Copying off, M buys 1 | Followers unchanged |
+| E8 | In Order Mode, with a limit working: copying off, switch to Execution Mode, copying on. Try Cancel, then No, then Yes | Asked about the copies each time. Cancel leaves copying off. No leaves them working, OUT OF SYNC. Yes cancels them, and M's own limit keeps working (C14) |
 
 ## Order Mode
 
@@ -94,6 +95,7 @@ Turn it on with interval 3 and settle 1.
 | A1 to A5 | Passed |
 | C1 | Passed on 0.2.3 (2026-12-28), in Order Mode |
 | C2 | Passed on 0.2.3 (2026-12-28), in Order Mode |
+| E8 | Passed on 0.2.4 (2026-12-28): Cancel, No and Yes. Box text rechecked on the reviewed build |
 | C3 | Passed on 0.2.3 (2026-12-28). Order Mode re-linked both copies, and cancelling the Master's limit cancelled them |
 
 **0.2.1.** Installed 2026-12-28. Sim tests **open**, postponed until there is time. Repeat E1, O3, O9, O10, R1, R2, R7, R8 and A1 to A5, and run O13 and R9.

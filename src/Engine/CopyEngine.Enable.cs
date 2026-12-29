@@ -147,12 +147,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                 if (ap.Orphans.Count > 0)
                 {
-                    List<string> orphanLines = new List<string>();
-                    foreach (LeftoverOrder lo in ap.Orphans)
-                        orphanLines.Add("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
-
                     cancelOrphans = prompts.Confirm(relinkLine + ap.Orphans.Count + " follower order(s) tagged by Trade Copier match no working master order:\n\n"
-                        + FormatLines(orphanLines) + "\nThey will not be managed.\n\nYES = cancel them now"
+                        + FormatLines(LeftoverLines(ap.Orphans)) + "\nThey will not be managed.\n\nYES = cancel them now"
                         + "\nNO = leave them working (flagged OUT OF SYNC)",
                         "Trade Copier - Orphan Follower Orders");
                     Log("Enable: cancel " + ap.Orphans.Count + " orphan follower order(s) = " + (cancelOrphans ? "YES" : "NO"));
@@ -162,6 +158,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                 if (!prompted && relinkLine.Length > 0)
                     prompts.Inform(relinkLine.Trim());
+            }
+            else if (!AskAboutOrderModeCopies(prompts, out cancelOrphans))
+            {
+                return false;
             }
 
             int gen;
@@ -179,6 +179,27 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return true;
         }
 
+        // Execution Mode does not manage the orders Order Mode left working, but they can still fill on top of its
+        // own copies. Returns false if the user chose not to turn copying on.
+        private bool AskAboutOrderModeCopies(ICopyPrompts prompts, out bool cancel)
+        {
+            cancel = false;
+            List<LeftoverOrder> left = ReadLeftoverTaggedOrders();
+            if (left.Count == 0) return true;
+
+            PromptAnswer choice = prompts.AskYesNoCancel(left.Count + " follower order(s) placed by Order Mode are still working:\n\n"
+                + FormatLines(LeftoverLines(left))
+                + "\nExecution Mode does not manage them. If they fill, a follower can end up with a bigger position than the Master.\n"
+                + "Stops and targets among them may be protecting open positions: cancelling those leaves the positions without them.\n\n"
+                + "YES = cancel them, then turn copying on\nNO = leave them working and turn copying on (flagged OUT OF SYNC)\n"
+                + "CANCEL = leave copying off (to re-link them instead, switch to Order Mode and turn copying on)",
+                "Trade Copier - Follower Orders Still Working");
+            Log("Enable: " + left.Count + " follower order(s) left by Order Mode - "
+                + (choice == PromptAnswer.Yes ? "cancel them" : choice == PromptAnswer.No ? "leave them working" : "enable cancelled"));
+            cancel = choice == PromptAnswer.Yes;
+            return choice != PromptAnswer.Cancel;
+        }
+
         // Worker thread. Snapshot and enable are serialized with fill processing.
         // Order Mode also re-links / adopts / ignores master orders and handles orphan follower orders (BuildAdoptionPlan).
         private void RunEnable(int gen, bool mismatch, bool adoptFresh, bool cancelOrphans, HashSet<Order> previewed)
@@ -186,22 +207,26 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             bool orderMode = CopyMode == ModeOrder;
             AdoptionPlan ap = orderMode ? BuildAdoptionPlan(adoptFresh, previewed) : null;   // NinjaTrader reads, outside syncLock
 
+            // In Execution Mode every follower order Order Mode left behind is an orphan
+            List<LeftoverOrder> orphans = orderMode ? ap.Orphans : ReadLeftoverTaggedOrders();
+
             // Orphans go before positions are read: one may fill instead, and then that follower lacks less. Cancelling can take
             // seconds, so the plan is made again afterwards. Orphans it still finds could not be cancelled.
-            if (cancelOrphans && ap.Orphans.Count > 0)
+            if (cancelOrphans && orphans.Count > 0)
             {
                 lock (syncLock)
                 {
                     if (gen != copyGeneration || terminated) return;
                 }
-                int filledBefore = TotalFilled(ap.Orphans);
-                CancelOrphans(ap.Orphans, "ORPHAN");
-                if (TotalFilled(ap.Orphans) != filledBefore)
+                int filledBefore = TotalFilled(orphans);
+                CancelOrphans(orphans, "ORPHAN");
+                if (TotalFilled(orphans) != filledBefore)
                 {
                     mismatch = true;
                     Log("WARNING: an orphan order filled instead of being cancelled - check follower positions");
                 }
-                ap = BuildAdoptionPlan(adoptFresh, previewed);
+                if (orderMode) ap = BuildAdoptionPlan(adoptFresh, previewed);
+                orphans = orderMode ? ap.Orphans : ReadLeftoverTaggedOrders();
             }
 
             MasterSnapshot snap = ap != null ? ReadSettledSnapshot(ap) : ReadMasterSnapshot();
@@ -242,6 +267,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             if (enabled && ap != null)
                 ApplyAdoptionPlan(ap, snap);
+            else if (enabled)
+                FlagUnmanagedOrders(orphans, "follower order(s) left by Order Mode are still working and are NOT managed:");
 
             if (enabled)
                 RecheckMasterConnection();
