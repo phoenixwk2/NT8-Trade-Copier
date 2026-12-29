@@ -14,7 +14,7 @@ that change undone.
 
 Branch `feat/logging`. How orders are copied is unchanged.
 
-**C18 - Logging in full**
+**C18 - Logging in full**. Commit `79bbba8`
 - Was: one file per day, kept for ever, with no size limit and no debug detail. The window could only open the folder.
 - Now: a Logging tab with a debug switch, the number of days to keep log files, and the live log while debug is on. Debug
   can be switched while copying and is off at every start. It adds each order event, why a copy was or was not sent, and
@@ -30,7 +30,7 @@ Branch `feat/logging`. How orders are copied is unchanged.
 - Watch: whether NinjaTrader shows anything more than a line in the Log tab for an error. Its code for this cannot be read.
   An order that stays stuck gives a warning at every Auto-Correct check, so it now repeats in the Log tab too.
 
-**C19 - Some answers to questions were not logged** (25)
+**C19 - Some answers to questions were not logged** (25). Commit `bbed27a`
 - Was: turning copying on although Followers did not match, cancelling orders before a RESET, and the answers when closing
   the window left no line saying what was chosen. V5 had the same gap in the first two.
 - Now: the window logs every question's title and the button that was clicked. Debug adds the question's text.
