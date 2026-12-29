@@ -181,6 +181,16 @@ in 0.2.3 is covered only by its automated test.
 | W6 | Passed: closing the window while copying still asked, and Keep open kept it. As seen by the user |
 | W10 | Passed: NinjaTrader closed with no question from the copier (as seen by the user), and the logs show copying stopped as the add-on closed |
 
+**0.4.0.** Installed 2026-12-29.
+
+| Steps | Result |
+|---|---|
+| L1 | Done by the user, who reported no problem. The log shows the start with debug off and 30 days |
+| L2 | **Partly.** Debug lines were written from the switch on, and M's market buy of 1 reached both Followers at M's price. The buy had no ATM bracket, so copying a stop and target with debug on is still to be checked. The live log is as seen by the user |
+| L4 | Passed. Debug was turned off while copying and M's close was copied to both Followers. No DEBUG line follows the switch |
+
+**Open:** the bracket in L2, L3 and L5 to L8.
+
 ## Watched in live use
 
 O11 and O12 need a part-filled order. The automated tests cover C05 and C06 against the simulated NinjaTrader, but how
