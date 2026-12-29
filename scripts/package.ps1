@@ -5,11 +5,12 @@ Builds the zip that NinjaTrader imports: Tools > Import > NinjaScript Add-On.
 .DESCRIPTION
 Builds TradeCopier.dll from a tag, branch or commit in a temporary checkout, so local edits never reach a release,
 and writes dist\TradeCopier-<version>.zip holding the DLL and Info.xml.
-Needs src\TradeCopier.local.props, as any build does.
+Needs src\TradeCopier.local.props, as any build does, and Windows PowerShell (not pwsh).
 
 .EXAMPLE
 .\scripts\package.ps1 -Ref v1.0.0
 #>
+#Requires -PSEdition Desktop
 param([string]$Ref = 'HEAD')
 
 $ErrorActionPreference = 'Stop'
