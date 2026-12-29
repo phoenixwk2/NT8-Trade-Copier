@@ -15,9 +15,11 @@ NinjaTrader that must be checked on the Windows PC before code relies on them.
   [change log](../CHANGELOG.md).
 - Keep V5's threading rules: one worker thread per Copy Group, no NinjaTrader calls while the bookkeeping lock is held,
   and NinjaTrader event handlers that only capture data and hand it off.
-- This software sends live orders. Test on Sim accounts only until the whole checklist passes; until then the add-on
-  itself refuses other accounts. O11 and O12 are the exception: they need part fills, which Sim has not produced, and are
-  watched in live use.
+- This software sends live orders. Until the whole checklist passed, it was tested on Sim accounts only and the
+  add-on itself refused other accounts. Three things are the exception, because Sim cannot produce them, and are watched in live
+  use: O11 and O12, which need part fills, and a Follower that disconnects on its own.
+- The checklist passed on 2026-12-29 and the refusal was removed in 1.0.0 (C24). No staged start in live use is planned
+  (decided by the user, 2026-12-29).
 
 ## Deliverable
 
@@ -215,25 +217,27 @@ All coding, building and testing happens on the Windows PC.
 
 ## Acceptance checklist
 
-Run on Sim accounts, comparing with V5's expected behavior. Write the detailed steps in `docs/test-checklist.md`.
+Run on Sim accounts, comparing with V5's expected behavior. Write the detailed steps in `docs/test-checklist.md`. What
+earlier rounds passed is accepted, and only the gaps are tested on 0.5.0 (decided by the user, 2026-12-29). They passed the same day. The
+test checklist says what rests on automated tests alone.
 
-- [ ] Execution Mode: entry, add, partial fill, partial exit, reversal, flat
-- [ ] Order Mode: market, limit, stop market, stop limit and MIT orders; modify; cancel
-- [ ] Order Mode: OCO brackets, trailing stop, exits Held until the Follower has a position
-- [ ] Multiplier, max position cap and the 2 x max position block
-- [ ] Rejected Follower order flags Out of Sync
-- [ ] Follower disconnects and reconnects
-- [ ] Master disconnects and reconnects: warning and flag, no orders sent
-- [ ] Enable with Followers out of line, Master orders already working, and Orphans
-- [ ] RESET with copying on and off, including the prompt about unmanaged orders
-- [ ] Auto-Correct: stray, oversized, wrong side, missed entry, giving up after max attempts
-- [ ] Two active groups at once; a shared account is refused, both for enabling and for RESET
-- [ ] Working `TCv5` orders block enabling
-- [ ] Closing and reopening the window while copying
-- [ ] Switching workspaces while copying
-- [ ] NinjaTrader restart: copying off, settings kept, leftover orders offered for re-linking
-- [ ] NinjaScript recompile while copying
-- [ ] Debug switched on and off while copying; old logs deleted
+- [x] Execution Mode: entry, add, partial fill, partial exit, reversal, flat
+- [x] Order Mode: market, limit, stop market, stop limit and MIT orders; modify; cancel
+- [x] Order Mode: OCO brackets, trailing stop, exits Held until the Follower has a position
+- [x] Multiplier, max position cap and the 2 x max position block
+- [x] Rejected Follower order flags Out of Sync
+- [x] Follower disconnects and reconnects: automated tests only, then watched in live use
+- [x] Master disconnects and reconnects: warning and flag, no orders sent
+- [x] Enable with Followers out of line, Master orders already working, and Orphans
+- [x] RESET with copying on and off, including the prompt about unmanaged orders
+- [x] Auto-Correct: stray, oversized, wrong side, missed entry, giving up after max attempts
+- [x] Two active groups at once; a shared account is refused, both for enabling and for RESET
+- [x] Working `TCv5` orders block enabling
+- [x] Closing and reopening the window while copying
+- [x] Switching workspaces while copying
+- [x] NinjaTrader restart: copying off, settings kept, leftover orders offered for re-linking
+- [x] NinjaScript recompile while copying
+- [x] Debug switched on and off while copying; old logs deleted
 
 ## Not in V1
 
@@ -251,5 +255,5 @@ copier must not overrule the trader.
 - **Exits placed before the entry fills** (Order Mode, seen on Sim 2026-12-28). An order counts as an exit only if the
   Master already has a position when it is placed. A target or stop placed while the Master is flat is therefore copied
   as an entry, not Held. If a Follower misses the real entry and that order then fills, the Follower ends up with a
-  position the wrong way round. ATM brackets are not affected, because they are placed after the fill. Until this is
-  decided, use an ATM or place exits once in the position.
+  position the wrong way round. ATM brackets are not affected, because they are placed after the fill. Left as it is
+  (decided by the user, 2026-12-29), with a warning in the README: use an ATM or place exits once in the position.

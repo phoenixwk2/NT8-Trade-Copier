@@ -231,25 +231,28 @@ namespace TradeCopier.Tests
             }
         }
 
-        public static void Groups_LiveAccountIsRefusedUntilAllowed()
+        public static void Groups_AnyAccountTypeCanBeUsed()
         {
             using (Folder f = new Folder())
             using (Bench b = new Bench())
             using (CopyGroups g = new CopyGroups(f.Dir, "test"))
             {
-                b.F[1].Provider = Provider.Provider1;
+                b.M.Provider = b.F[1].Provider = Provider.Provider1;
                 CopyEngine e;
                 g.Add(out e);
                 Save(g, e, b.Settings);
                 b.Engine = e;
-                b.SetPosition(b.F[1], 1);
-                True(!AccountDirectory.Read().ContainsKey(b.F[1].Name), "live account listed");
+                True(AccountDirectory.Read().ContainsKey(b.M.Name) && AccountDirectory.Read().ContainsKey(b.F[1].Name), "live accounts listed");
                 g.Toggle(e, b);
+                b.Settle();
+                True(e.GetStatus().Copying, "copying");
+                b.Place(b.M, OrderAction.Buy, 1);
+                b.Nets("copied to a simulation and a live account", 1, 1);
+                b.SetPosition(b.F[1], 0);
                 g.Reset(e, b);
                 b.Settle();
-                Eq(2, b.Warnings.Count(w => w.Contains(b.F[1].Name)), "warnings");
-                True(!e.GetStatus().Copying, "copying");
-                Eq(0, b.F[1].Submits, "orders");
+                b.Nets("RESET corrects the live account", 1, 1);
+                Eq(0, b.Warnings.Count, "warnings");
             }
         }
 

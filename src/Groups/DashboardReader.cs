@@ -98,7 +98,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             DashboardData data = new DashboardData { Copied = groups.Figures.Read() };
             DateTime dayStart = TradingDay.StartUtc(utcNow());
             Dictionary<string, Account> accounts = new Dictionary<string, Account>();
-            foreach (Account a in AccountDirectory.Allowed()) accounts[a.Name] = a;
+            foreach (Account a in AccountDirectory.All()) accounts[a.Name] = a;
             Dictionary<string, AccountFigures> read = new Dictionary<string, AccountFigures>();
 
             foreach (CopyEngine engine in groups.Engines)

@@ -3,9 +3,9 @@
 A NinjaTrader 8 add-on that copies trading from one account to others. See the [specification](docs/spec.md) and the
 [glossary](GLOSSARY.md). The [change log](CHANGELOG.md) lists every change and how to undo it.
 
-**Status:** build step 5, the Dashboard, checked on Sim. Control Center > New > Trade Copier opens it. Add a Copy Group,
-choose its Master and Followers, press Save, then turn it ON. **It sends orders.** Only simulation accounts can be used until the whole
-acceptance checklist passes.
+**Status:** version 1.0.0. The acceptance checklist passed on Sim with 0.5.0. Control Center > New > Trade Copier opens it. Add a Copy Group,
+choose its Master and Followers, press Save, then turn it ON. **It sends orders.** Since 1.0.0 every account
+NinjaTrader knows can be used, live ones included, so check the account names first.
 
 The window opens on the Dashboard: the day's P&L, orders, slippage and copy delay, and each account's position and trading
 performance. The day starts at 6:00 PM New York time. Ideas for later are in the [roadmap](ROADMAP.md).
@@ -18,6 +18,9 @@ switch, which adds detail and shows the log live. Logs contain account names, so
 > **Never run the Simple Trade Copier V5 indicator and this add-on on the same accounts.** Every trade would be copied
 > twice. The add-on refuses to start while V5 has working orders on a group's accounts, but it cannot see a V5 that is
 > loaded and idle, and V5 does not check for the add-on at all.
+
+> **In Order Mode, place a target or stop only once the Master is in the position, or use an ATM.** An exit placed while
+> the Master is flat is copied as an entry. A Follower that misses the real entry can then end up the wrong way round.
 
 ## Build
 

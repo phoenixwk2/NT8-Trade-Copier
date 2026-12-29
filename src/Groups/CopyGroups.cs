@@ -114,15 +114,13 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         /// <summary>Turns the group on or off. Call from the thread that shows the prompts.</summary>
         public void Toggle(CopyEngine engine, ICopyPrompts prompts)
         {
-            CopyStatus s = engine.GetStatus();
-            if (s.Copying || s.Enabling || IsAllowed(engine, prompts))
-                engine.ToggleCopying(prompts);
+            engine.ToggleCopying(prompts);
         }
 
         /// <summary>Call from the thread that shows the prompts.</summary>
         public void Reset(CopyEngine engine, ICopyPrompts prompts)
         {
-            if (!IsAllowed(engine, prompts) || !engine.Reset(prompts)) return;
+            if (!engine.Reset(prompts)) return;
             lock (gate) { resetTimes[engine] = DateTime.UtcNow; }
         }
 
@@ -135,17 +133,6 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 return resetTimes.TryGetValue(engine, out sent)
                        && Math.Abs((DateTime.UtcNow - sent).TotalMilliseconds) < CopyEngine.ResetLockoutMs;
             }
-        }
-
-        // The window does not offer such accounts, but the file can be edited by hand
-        private bool IsAllowed(CopyEngine engine, ICopyPrompts prompts)
-        {
-            List<string> refused = AccountDirectory.NotAllowed(engine.GetSettings());
-            if (refused.Count == 0) return true;
-            string text = "Only simulation accounts can be used for now. Remove from the group: " + string.Join(", ", refused) + ".";
-            LogWarning("[" + engine.GetSettings().Name + "] " + text);
-            prompts.Warn(text);
-            return false;
         }
 
         /// <summary>Counts from the next time old files are deleted. Also saved, unless that returns a problem.</summary>
