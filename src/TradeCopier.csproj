@@ -1,6 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <!-- Machine-specific folder, kept out of the repository. See the README. -->
+  <!-- Machine-specific folder, kept out of the repository. See docs/development.md. -->
   <Import Project="TradeCopier.local.props" Condition="Exists('TradeCopier.local.props')" />
 
   <PropertyGroup>
@@ -14,6 +14,8 @@
     <DebugType>embedded</DebugType>
     <!-- Keep the build machine's folder names out of the DLL. -->
     <PathMap>$(MSBuildProjectDirectory)=/src</PathMap>
+    <!-- The source link map holds the repository's folder, which PathMap does not change. -->
+    <EnableSourceLink>false</EnableSourceLink>
   </PropertyGroup>
 
   <ItemGroup>
@@ -28,7 +30,7 @@
 
   <Target Name="CheckNinjaTraderFolder" BeforeTargets="ResolveAssemblyReferences">
     <Error Condition="!Exists('$(NinjaTraderFolder)\bin\NinjaTrader.Core.dll')"
-           Text="NinjaTrader not found. Set NinjaTraderFolder in src\TradeCopier.local.props (see the README)." />
+           Text="NinjaTrader not found. Set NinjaTraderFolder in src\TradeCopier.local.props (see docs/development.md)." />
   </Target>
 
 </Project>
