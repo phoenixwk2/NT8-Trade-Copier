@@ -108,6 +108,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                    + PriceLabel(o.OrderType, o.LimitPrice, o.StopPrice);
         }
 
+        private static List<string> LeftoverLines(List<LeftoverOrder> orders)
+        {
+            return orders.Select(lo => "  " + lo.Account.Name + ": " + DescribeOrder(lo.Order)).ToList();
+        }
+
         private string FormatLines(List<string> lines)
         {
             StringBuilder sb = new StringBuilder();
@@ -297,8 +302,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             outOfSync = true;
             Log("WARNING: " + orders.Count + " " + what);
-            foreach (LeftoverOrder lo in orders)
-                Log("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
+            foreach (string line in LeftoverLines(orders))
+                Log(line);
         }
 
         // Worker thread, right after copying is enabled (inside RunEnable). Orphans left working, re-links, adoptions.

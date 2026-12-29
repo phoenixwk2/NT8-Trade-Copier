@@ -147,12 +147,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                 if (ap.Orphans.Count > 0)
                 {
-                    List<string> orphanLines = new List<string>();
-                    foreach (LeftoverOrder lo in ap.Orphans)
-                        orphanLines.Add("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
-
                     cancelOrphans = prompts.Confirm(relinkLine + ap.Orphans.Count + " follower order(s) tagged by Trade Copier match no working master order:\n\n"
-                        + FormatLines(orphanLines) + "\nThey will not be managed.\n\nYES = cancel them now"
+                        + FormatLines(LeftoverLines(ap.Orphans)) + "\nThey will not be managed.\n\nYES = cancel them now"
                         + "\nNO = leave them working (flagged OUT OF SYNC)",
                         "Trade Copier - Orphan Follower Orders");
                     Log("Enable: cancel " + ap.Orphans.Count + " orphan follower order(s) = " + (cancelOrphans ? "YES" : "NO"));
@@ -191,13 +187,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             List<LeftoverOrder> left = ReadLeftoverTaggedOrders();
             if (left.Count == 0) return true;
 
-            List<string> lines = new List<string>();
-            foreach (LeftoverOrder lo in left)
-                lines.Add("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
-
             PromptAnswer choice = prompts.AskYesNoCancel(left.Count + " follower order(s) placed by Order Mode are still working:\n\n"
-                + FormatLines(lines)
-                + "\nExecution Mode does not manage them. If they fill, a follower can end up with a bigger position than the Master.\n\n"
+                + FormatLines(LeftoverLines(left))
+                + "\nExecution Mode does not manage them. If they fill, a follower can end up with a bigger position than the Master.\n"
+                + "Stops and targets among them may be protecting open positions: cancelling those leaves the positions without them.\n\n"
                 + "YES = cancel them, then turn copying on\nNO = leave them working and turn copying on (flagged OUT OF SYNC)\n"
                 + "CANCEL = leave copying off (to re-link them instead, switch to Order Mode and turn copying on)",
                 "Trade Copier - Follower Orders Still Working");

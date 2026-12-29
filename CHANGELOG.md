@@ -23,6 +23,8 @@ that change undone.
   `CopyEngine.Adoption.cs`. Branch `feat/exec-leftover-warning`.
 - Tests: `Exec_LeftoverCopiesCancelledAtEnable`, `Exec_LeftoverCopiesLeftWorkingAreFlagged`,
   `Exec_LeftoverPromptCancelLeavesCopyingOff`.
+- Known, not changed: copies left working get no second warning when copying is turned off or the add-on closes.
+- The box also says that cancelling can remove a position's stop or target (added in the pre-merge review).
 - Watch: if a copy fills while it is being cancelled, the Follower is flagged out of sync, not corrected at once.
 
 ## 0.2.3 - 2026-12-28 - found in the pre-merge review (short Sim check: see the test checklist)
