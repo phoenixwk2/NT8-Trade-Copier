@@ -163,8 +163,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             useMultiplier.Click += (s, e) => Edit(() => draft.UseQuantityMultiplier = useMultiplier.IsChecked == true);
             AddNumber(p, useMultiplier, CopyGroupSettings.MultiplierLimit, false, s => s.QuantityMultiplier, (s, v) => s.QuantityMultiplier = v, s => s.UseQuantityMultiplier);
-            AddNumber(p, null, CopyGroupSettings.MaxPositionLimit, true, s => s.MaxPositionPerAccount, (s, v) => s.MaxPositionPerAccount = (int)v, s => true);
-            AddNumber(p, null, CopyGroupSettings.ThrottleLimit, true, s => s.ModifyThrottleMs, (s, v) => s.ModifyThrottleMs = (int)v, s => s.Mode == CopyGroupMode.Order);
+            AddNumber(p, Theme.Label("Max position per account"), CopyGroupSettings.MaxPositionLimit, true, s => s.MaxPositionPerAccount, (s, v) => s.MaxPositionPerAccount = (int)v, s => true);
+            AddNumber(p, Theme.Label("Modify throttle (ms)"), CopyGroupSettings.ThrottleLimit, true, s => s.ModifyThrottleMs, (s, v) => s.ModifyThrottleMs = (int)v, s => s.Mode == CopyGroupMode.Order);
 
             p.Children.Add(new Border { Height = 1, Background = Theme.Line, Margin = new Thickness(0, 9, 0, 10) });
             autoCorrect.Click += (s, e) => Edit(() => draft.AutoCorrect = autoCorrect.IsChecked == true);
@@ -174,10 +174,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             missedEntries.HorizontalAlignment = HorizontalAlignment.Left;
             missedEntries.Margin = new Thickness(0, 7, 0, 3);
             p.Children.Add(missedEntries);
-            AddNumber(p, null, CopyGroupSettings.IntervalLimit, true, s => s.AutoCorrectIntervalSec, (s, v) => s.AutoCorrectIntervalSec = (int)v, s => s.AutoCorrect);
-            AddNumber(p, null, CopyGroupSettings.SettleLimit, true, s => s.AutoCorrectSettleSec, (s, v) => s.AutoCorrectSettleSec = (int)v, s => s.AutoCorrect);
-            AddNumber(p, null, CopyGroupSettings.AttemptsLimit, true, s => s.AutoCorrectMaxAttempts, (s, v) => s.AutoCorrectMaxAttempts = (int)v, s => s.AutoCorrect);
-            AddNumber(p, null, CopyGroupSettings.CooldownLimit, true, s => s.AutoCorrectCooldownSec, (s, v) => s.AutoCorrectCooldownSec = (int)v, s => s.AutoCorrect);
+            AddNumber(p, Theme.Label("Check every (s)"), CopyGroupSettings.IntervalLimit, true, s => s.AutoCorrectIntervalSec, (s, v) => s.AutoCorrectIntervalSec = (int)v, s => s.AutoCorrect);
+            AddNumber(p, Theme.Label("Settle time (s)"), CopyGroupSettings.SettleLimit, true, s => s.AutoCorrectSettleSec, (s, v) => s.AutoCorrectSettleSec = (int)v, s => s.AutoCorrect);
+            AddNumber(p, Theme.Label("Max attempts"), CopyGroupSettings.AttemptsLimit, true, s => s.AutoCorrectMaxAttempts, (s, v) => s.AutoCorrectMaxAttempts = (int)v, s => s.AutoCorrect);
+            AddNumber(p, Theme.Label("Cooldown (s)"), CopyGroupSettings.CooldownLimit, true, s => s.AutoCorrectCooldownSec, (s, v) => s.AutoCorrectCooldownSec = (int)v, s => s.AutoCorrect);
             return p;
         }
 
@@ -187,8 +187,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             NumberField f = new NumberField
             {
                 Limit = limit, Whole = whole, Get = get, Set = set, Applies = applies,
-                Label = label ?? Theme.Label(limit.Name.Replace("Auto-Correct ", "").Replace("interval", "Check every").Replace("settle", "Settle")
-                    .Replace("max attempts", "Max attempts").Replace("cooldown", "Cooldown")),
+                Label = label,
                 Box = Theme.TextBox(),
                 Range = Theme.Label(limit.RangeText, Theme.Dim)
             };
@@ -280,8 +279,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         private UIElement FollowerRow(string account)
         {
-            bool connected;
-            connected = accounts.TryGetValue(account, out connected) && connected;
+            bool connected = AccountDirectory.IsConnected(accounts, account);
             string other;
             string note = !connected ? "Not connected" : usedBy.TryGetValue(account, out other) ? "Also in " + other : string.Empty;
 

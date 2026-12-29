@@ -20,6 +20,13 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return result;
         }
 
+        /// <summary>False also for an account that is not in the list.</summary>
+        public static bool IsConnected(SortedDictionary<string, bool> accounts, string name)
+        {
+            bool connected;
+            return accounts.TryGetValue(name, out connected) && connected;
+        }
+
         /// <summary>The group's accounts that exist but may not be used.</summary>
         public static List<string> NotAllowed(CopyGroupSettings s)
         {

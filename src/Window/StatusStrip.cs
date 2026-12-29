@@ -24,7 +24,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         public event Action<CopyEngine> ResetClicked;
         public event Action<CopyEngine> RowClicked;
 
-        public sealed class Row
+        private sealed class Row
         {
             public CopyEngine Engine;
             public Border Back;
@@ -45,8 +45,6 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             empty.Margin = new Thickness(24);
             empty.HorizontalAlignment = HorizontalAlignment.Center;
         }
-
-        public IEnumerable<Row> Rows { get { return rows; } }
 
         public void SetEngines(List<CopyEngine> engines)
         {
@@ -118,9 +116,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 CopyStatus st = row.Engine.GetStatus();
                 bool on = st.Copying || st.Enabling;
                 bool isUnsaved = row.Engine == unsaved;
-                bool connected;
                 int missing = s.FollowerAccounts.Concat(new[] { s.MasterAccount })
-                    .Count(a => a.Length > 0 && !(accounts.TryGetValue(a, out connected) && connected));
+                    .Count(a => a.Length > 0 && !AccountDirectory.IsConnected(accounts, a));
 
                 SetText(row.Cells[0], s.Name);
                 SetText(row.Cells[1], s.MasterAccount.Length > 0 ? s.MasterAccount : "\u2013");
