@@ -10,7 +10,7 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
-## 0.5.0 - not installed yet - build step 5, the Dashboard
+## 0.5.0 - 2026-12-29 - build step 5, the Dashboard (Sim check: D1 to D8, passed 2026-12-29)
 
 Branch `feat/dashboard`. Which orders are sent, and when, is unchanged.
 
@@ -30,13 +30,14 @@ Branch `feat/dashboard`. Which orders are sent, and when, is unchanged.
 - Watch: only the log and the average change. If the Master's order is cancelled without a fill, nothing is compared.
   Without C22, `Figures_OrderModeCountsOnlyMarketSlippage` of C21 fails too.
 
-**C23 - Dashboard tab**. Commit `cf6f8d6`
+**C23 - Dashboard tab**. Commits `cf6f8d6`, `59da996`
 - Now: the window opens on a Dashboard with the day's key figures and a table that switches between the accounts and their
   trading performance. It reads NinjaTrader about once a second on its own thread, only while the tab is shown.
 - Code: `src/Window/DashboardTab.cs`, `src/Groups/DashboardReader.cs`, `src/Groups/TradeStats.cs`,
   `src/Window/CopierView.cs`. Tests: `Trades_*`, `Read_*`, `View_Dashboard*`.
-- Watch: a P&L that a connection does not supply looks like 0.00, because NinjaTrader reports it as 0. A result is in the instrument's own currency, so it is wrong for an instrument priced in
-  another currency than the account.
+- Watch: a P&L that a connection does not supply looks like 0.00, because NinjaTrader reports it as 0. P&L on a live
+  account with a trade is still to be seen. A result is in the instrument's own currency, so it is wrong for an
+  instrument priced in another currency than the account.
 
 ## 0.4.1 - 2026-12-29 - found in the code review of 0.4.0 (installed 2026-12-29; C20 is proven by its automated test only)
 
