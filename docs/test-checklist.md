@@ -155,8 +155,11 @@ in 0.2.3 is covered only by its automated test.
 | W10 | Passed: NinjaTrader closed without hanging, and the copier log shows copying stopped as the add-on closed. The window did ask first, which the code means to skip during exit. Choosing Keep open did not stop the exit (as seen by the user), so the question is misleading there |
 | W11 | Passed on the second attempt: copying stayed on through a compile, and a buy and a close on M were then copied to both Followers. On the first attempt, with the Market Analyzer open, the PC crashed during the compile (bugcheck 0x3B in the AMD display driver, amdkmdag); the cause is not established |
 | W12 | **Not testable** here: the Sim Followers have no connection of their own, as far as known |
+| E1 | Passed, turned on from the new window in Execution Mode: M's buy of 2 reached both Followers as `TCA_COPY`, and they went flat with M |
+| R1 | Passed: F1's long 1 was flattened by RESET. The preview is as seen by the user |
+| A1 | Passed: F1's stray long 1 was flattened about 6 s after it filled |
 
-**Open:** E1, R1 and A1 once through the new window.
+**Open:** nothing in this round. The misleading question found in W10 is not fixed.
 
 ## Watched in live use
 
