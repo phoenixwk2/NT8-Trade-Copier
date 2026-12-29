@@ -10,7 +10,7 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
-## 0.3.0 - 2026-12-28 - build step 3, the window (Sim check: W1 to W10 passed, W11 open, W12 not testable)
+## 0.3.0 - 2026-12-28 - build step 3, the window (Sim check: W1 to W11 passed, W12 not testable)
 
 **C15 - The production window, and Copy Groups that are saved**. Commits `facee8e`, `6cfc8d7` and `aea884a`. Branch
 `feat/copier-window`
