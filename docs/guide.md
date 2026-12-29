@@ -16,17 +16,37 @@ How to install, set up and run Trade Copier. Capitalized terms are defined in th
 
 ## Install, update, remove
 
-You need NinjaTrader 8 and `TradeCopier.dll`, which you [build yourself](development.md#build).
+You need NinjaTrader 8. Trade Copier is tested on 8.1.9.1.
 
-1. Close NinjaTrader. While it runs, it locks the file.
-2. Copy `TradeCopier.dll` into `Documents\NinjaTrader 8\bin\Custom`.
-3. Start NinjaTrader. If it asks whether to authorize the add-on, answer yes. Expect this after each update.
+### Install
 
-The Log tab then shows `Vendor assembly 'TradeCopier' version='...' loaded.`, and **Control Center > New > Trade Copier**
-opens the window.
+1. Download `TradeCopier-1.0.0.zip` from the
+   [latest release](https://github.com/phoenixwk2/NT8-Trade-Copier/releases/latest). Do not unzip it.
+2. In the Control Center, choose **Tools > Import > NinjaScript Add-On** and pick the zip.
+3. NinjaTrader warns that the archive holds an add-on that runs automatically. Answer **Yes**.
+4. When it says a restart is required, close NinjaTrader and start it again. If it asks whether to authorize the add-on,
+   answer yes.
 
-To update, do the same with the new file. To remove the add-on, close NinjaTrader and delete the DLL. Your groups and
-logs stay in `Documents\NinjaTrader 8\TradeCopier` until you delete that folder.
+**Control Center > New > Trade Copier** then opens the window.
+
+### Update
+
+Turn every group off and check your positions and working orders first, because the restart stops copying. Then import
+the new zip as above. NinjaTrader also asks whether to replace the existing `TradeCopier` file: answer **Yes**. After the
+restart it asks you to authorize the add-on again. Your groups and settings are kept.
+
+### Remove
+
+In the Control Center, choose **Tools > Remove NinjaScript Assembly**, pick Trade Copier, and restart when asked. Use this
+rather than deleting the DLL by hand: the import also adds a reference to it in NinjaTrader's NinjaScript project.
+
+Your groups and logs stay in `Documents\NinjaTrader 8\TradeCopier` until you delete that folder.
+
+### Without the import
+
+With a DLL you [built yourself](development.md#build), close NinjaTrader (while it runs, it locks the file), copy
+`TradeCopier.dll` into `Documents\NinjaTrader 8\bin\Custom`, and start it. To update, copy the new file over the old one
+the same way.
 
 ## Your first Copy Group
 
@@ -196,8 +216,8 @@ cancel by hand if needed. Turning a group off does not do it for you.
 
 | You see | Likely cause and what to do |
 |---|---|
-| No **Trade Copier** under New | The DLL is not in `bin\Custom`, or the add-on was not authorized. Restart NinjaTrader and check its Log tab |
-| The DLL cannot be copied | NinjaTrader is still running |
+| No **Trade Copier** under New | The add-on is not installed or was not authorized. Restart NinjaTrader and check its Log tab |
+| The DLL cannot be copied by hand | NinjaTrader is still running |
 | A group will not turn on | The message names the reason and the account |
 | **Out of Sync** | See [Staying in sync](#staying-in-sync) |
 | **not connected** | Reconnect it in NinjaTrader. After a Master disconnect, check the Followers and use RESET |
