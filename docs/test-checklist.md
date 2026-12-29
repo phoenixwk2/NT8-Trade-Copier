@@ -78,7 +78,7 @@ Turn it on with interval 3 and settle 1.
 | # | Do | Expect |
 |---|---|---|
 | C1 | Copying on, M long 1. Disconnect, then reconnect | Warning and OUT OF SYNC, no orders sent on disconnecting or reconnecting. RESET while disconnected is refused (C01) |
-| C2 | After C1, M buys 1 | Followers follow once. No old trade is copied again |
+| C2 | After C1, once reconnected, M buys 1 | Followers follow once. No old trade is copied again |
 | C3 | Order Mode with a limit working. Close and restart NinjaTrader | Copying is off. Turning it on offers to re-link or adopt |
 
 ## Results
@@ -93,7 +93,8 @@ Turn it on with interval 3 and settle 1.
 | R1 to R8 | Passed |
 | A1 to A5 | Passed |
 | C1 | Passed on 0.2.3 (2026-12-28), in Order Mode |
-| C2, C3 | **Open** |
+| C2 | Passed on 0.2.3 (2026-12-28), in Order Mode |
+| C3 | **Open** |
 
 **0.2.1.** Installed 2026-12-28. Sim tests **open**, postponed until there is time. Repeat E1, O3, O9, O10, R1, R2, R7, R8 and A1 to A5, and run O13 and R9.
 
@@ -111,7 +112,7 @@ Quick run, 2026-12-28, checked against both logs. E1 to C06 ran on 0.2.1; O13 wa
 | R9 | Passed |
 | A1, A5 | Passed. The Follower's target was moved well away from the Master's, not one tick |
 
-**0.2.2.** Installed 2026-12-28 and quick run complete. **Still open:** O11, O12, C2 and C3. E2 to E7, O1, O2,
+**0.2.2.** Installed 2026-12-28 and quick run complete. **Still open:** O11, O12 and C3. E2 to E7, O1, O2,
 O5 to O8, R3 to R6 and A2 to A4 were not repeated after 0.2.0. A Master exit filling while copying is being turned on or
 during a RESET (C12), and an Orphan that fills instead of cancelling, are covered only by automated tests.
 
