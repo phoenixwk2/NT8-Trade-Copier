@@ -139,7 +139,14 @@ during a RESET (C12), and an Orphan that fills instead of cancelling, are covere
 **0.2.3.** E1, O13 and a RESET of two flat Followers to a long Master passed, checked against both logs. The C12 fault fixed
 in 0.2.3 is covered only by its automated test.
 
-**0.3.0.** Not installed yet. **Open:** W1 to W12, then E1, O3, R1 and A1 once through the new window.
+**0.3.0.** Installed 2026-12-28.
+
+| Steps | Result |
+|---|---|
+| W1, W2 | Passed as seen by the user. Nothing in either log contradicts it |
+| W3 | Passed. The saved file has the group, its accounts and Order Mode, and it was loaded after the restart with copying off |
+
+**Open:** W4 to W12, then E1, O3, R1 and A1 once through the new window.
 
 ## Watched in live use
 
