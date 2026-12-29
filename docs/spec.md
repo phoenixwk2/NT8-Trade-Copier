@@ -218,25 +218,26 @@ All coding, building and testing happens on the Windows PC.
 ## Acceptance checklist
 
 Run on Sim accounts, comparing with V5's expected behavior. Write the detailed steps in `docs/test-checklist.md`. What
-earlier rounds passed is accepted, and only the gaps are tested on 0.5.0 (decided by the user, 2026-12-29).
+earlier rounds passed is accepted, and only the gaps are tested on 0.5.0 (decided by the user, 2026-12-29). They passed the same day. The test checklist says what rests on automated
+tests alone.
 
-- [ ] Execution Mode: entry, add, partial fill, partial exit, reversal, flat
-- [ ] Order Mode: market, limit, stop market, stop limit and MIT orders; modify; cancel
-- [ ] Order Mode: OCO brackets, trailing stop, exits Held until the Follower has a position
-- [ ] Multiplier, max position cap and the 2 x max position block
-- [ ] Rejected Follower order flags Out of Sync
-- [ ] Follower disconnects and reconnects: automated tests only, then watched in live use
-- [ ] Master disconnects and reconnects: warning and flag, no orders sent
-- [ ] Enable with Followers out of line, Master orders already working, and Orphans
-- [ ] RESET with copying on and off, including the prompt about unmanaged orders
-- [ ] Auto-Correct: stray, oversized, wrong side, missed entry, giving up after max attempts
-- [ ] Two active groups at once; a shared account is refused, both for enabling and for RESET
-- [ ] Working `TCv5` orders block enabling
-- [ ] Closing and reopening the window while copying
-- [ ] Switching workspaces while copying
-- [ ] NinjaTrader restart: copying off, settings kept, leftover orders offered for re-linking
-- [ ] NinjaScript recompile while copying
-- [ ] Debug switched on and off while copying; old logs deleted
+- [x] Execution Mode: entry, add, partial fill, partial exit, reversal, flat
+- [x] Order Mode: market, limit, stop market, stop limit and MIT orders; modify; cancel
+- [x] Order Mode: OCO brackets, trailing stop, exits Held until the Follower has a position
+- [x] Multiplier, max position cap and the 2 x max position block
+- [x] Rejected Follower order flags Out of Sync
+- [x] Follower disconnects and reconnects: automated tests only, then watched in live use
+- [x] Master disconnects and reconnects: warning and flag, no orders sent
+- [x] Enable with Followers out of line, Master orders already working, and Orphans
+- [x] RESET with copying on and off, including the prompt about unmanaged orders
+- [x] Auto-Correct: stray, oversized, wrong side, missed entry, giving up after max attempts
+- [x] Two active groups at once; a shared account is refused, both for enabling and for RESET
+- [x] Working `TCv5` orders block enabling
+- [x] Closing and reopening the window while copying
+- [x] Switching workspaces while copying
+- [x] NinjaTrader restart: copying off, settings kept, leftover orders offered for re-linking
+- [x] NinjaScript recompile while copying
+- [x] Debug switched on and off while copying; old logs deleted
 
 ## Not in V1
 

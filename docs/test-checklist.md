@@ -144,7 +144,7 @@ says otherwise: ATM strategy None on M, multiplier off, max position 10, Auto-Co
 
 ## Results
 
-**0.5.0, acceptance.** Under way. Checked against the copier's log and NinjaTrader's own log.
+**0.5.0, acceptance.** Run 2026-12-29: S1 to S6 passed. Checked against the copier's log and NinjaTrader's own log.
 
 | Steps | Result |
 |---|---|
@@ -152,9 +152,15 @@ says otherwise: ATM strategy None on M, multiplier off, max position 10, Auto-Co
 | S2 | Passed. Yes at the prompt. M bought 2: F2 bought 1, and F1's order for 3 was BLOCKED, with a warning in NinjaTrader's log. M sold 2: both went flat. The OUT OF SYNC display is as seen by the user |
 | S3 | Passed. NinjaTrader rejected F1's order ("Exceeds the instrument's maximum order quantity") while F2 went long 2. Auto-Correct tried twice, 12 s apart, was rejected both times, then gave up with a warning. F2 went flat with M. Each rejection gave an error line starting with "Trade Copier" in NinjaTrader's log, next to NinjaTrader's own. The user reported that the error came back with each attempt |
 | S4 | Passed. All four order types reached both Followers at M's prices. The limit's two moves were followed and all copies were cancelled. The ATM's stop trailed twice by itself, 25 s apart, and all three stops ended at 7482 and filled there. Moves that overlap were again not seen, and are covered by automated tests only |
+| S5 | Passed. V5's copy (`TCv5_O_...`) was working on F1 when copying was turned on. It was refused, naming F1. Both limits were then cancelled |
+| S6 | Passed. All connections were down for 37 s. One warning, no order while disconnecting or reconnecting, and nothing copied twice. M's next buy of 1 and sell of 2 were each copied once, and all went flat. OUT OF SYNC stayed on after reconnecting, as intended, because RESET was not pressed (as seen by the user) |
+
+In S6, F1's market order for 2 part-filled: 1, then 1 more 50 ms later. It is the first part fill seen on Sim, and was
+followed correctly. O11 and O12 are still open, because they need a part-filled order that is then changed or adopted.
 
 Accepted from earlier rounds, by the user's decision of 2026-12-29. Recorded on Sim only for 0.2.0, but covered by automated
-tests on the current build: E7, O5 to O8, R3 to R5 and A2 to A4. S2 repeats R3's prompt.
+tests on the current build: E7, O5 to O8, R3 to R5 and A2 to A4. S2 repeats R3's prompt. Covered by automated tests only: Auto-Correct
+on a Follower that is on the wrong side, and a Master order that part-fills.
 
 **0.5.0, 2026-12-29.** Checked against the copier's log and NinjaTrader's own log.
 
