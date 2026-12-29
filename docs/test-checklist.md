@@ -150,6 +150,8 @@ says otherwise: ATM strategy None on M, multiplier off, max position 10, Auto-Co
 |---|---|
 | S1 | Passed. Each Follower went long 2, long 4, long 2, short 2, flat, with one order per Master fill. The reversal was one order for 4. 10 sent, 10 filled |
 | S2 | Passed. Yes at the prompt. M bought 2: F2 bought 1, and F1's order for 3 was BLOCKED, with a warning in NinjaTrader's log. M sold 2: both went flat. The OUT OF SYNC display is as seen by the user |
+| S3 | Passed. NinjaTrader rejected F1's order ("Exceeds the instrument's maximum order quantity") while F2 went long 2. Auto-Correct tried twice, 12 s apart, was rejected both times, then gave up with a warning. F2 went flat with M. Each rejection gave an error line starting with "Trade Copier" in NinjaTrader's log, next to NinjaTrader's own. The user reported that the error came back with each attempt |
+| S4 | Passed. All four order types reached both Followers at M's prices. The limit's two moves were followed and all copies were cancelled. The ATM's stop trailed twice by itself, 25 s apart, and all three stops ended at 7482 and filled there. Moves that overlap were again not seen, and are covered by automated tests only |
 
 Accepted from earlier rounds, by the user's decision of 2026-12-29. Recorded on Sim only for 0.2.0, but covered by automated
 tests on the current build: E7, O5 to O8, R3 to R5 and A2 to A4. S2 repeats R3's prompt.
