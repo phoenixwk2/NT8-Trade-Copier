@@ -35,8 +35,7 @@ Branch `feat/dashboard`. Which orders are sent, and when, is unchanged.
   trading performance. It reads NinjaTrader about once a second on its own thread, only while the tab is shown.
 - Code: `src/Window/DashboardTab.cs`, `src/Groups/DashboardReader.cs`, `src/Groups/TradeStats.cs`,
   `src/Window/CopierView.cs`. Tests: `Trades_*`, `Read_*`, `View_Dashboard*`.
-- Watch: which money figures each connection supplies, and whether a missing one arrives as "missing" or as 0, is still to
-  be checked in NinjaTrader. A result is in the instrument's own currency, so it is wrong for an instrument priced in
+- Watch: a P&L that a connection does not supply looks like 0.00, because NinjaTrader reports it as 0. A result is in the instrument's own currency, so it is wrong for an instrument priced in
   another currency than the account.
 
 ## 0.4.1 - 2026-12-29 - found in the code review of 0.4.0 (installed 2026-12-29; C20 is proven by its automated test only)

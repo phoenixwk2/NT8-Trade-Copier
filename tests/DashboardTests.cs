@@ -322,6 +322,11 @@ namespace TradeCopier.Tests
                 AccountFigures f2 = r.Groups[0].Accounts[2].Figures;
                 True(f2.Unrealized == null && f2.TotalPnl == null && f2.Balance == null, "missing stays blank");
 
+                d.Money(d.B.M, 0, 0, 0);
+                m = d.Reader.Read().Groups[0].Accounts[0].Figures;
+                True(m.Balance == null && m.TotalPnl == 0, "NinjaTrader reports a missing figure as 0: blank for a balance only");
+                d.Money(d.B.M, 10, 20, 50000);
+
                 d.B.F[0].Connection.Set(ConnectionStatus.ConnectionLost);
                 r = d.Reader.Read();
                 True(r.Groups[0].Accounts[1].Figures.TotalPnl == null, "figures of a lost connection are old");

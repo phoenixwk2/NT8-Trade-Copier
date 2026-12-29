@@ -54,7 +54,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         }
     }
 
-    /// <summary>One account as NinjaTrader reports it. Money is null where NinjaTrader has no figure.</summary>
+    /// <summary>One account as NinjaTrader reports it. Money is null where it is known to be missing.</summary>
     public sealed class AccountFigures
     {
         public string Name;
@@ -164,6 +164,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             f.Unrealized = Money(a, AccountItem.UnrealizedProfitLoss);
             f.Realized = Money(a, AccountItem.RealizedProfitLoss);
             f.Balance = Money(a, AccountItem.CashValue);
+            if (f.Balance == 0) f.Balance = null;       // NinjaTrader gives 0 for a figure it does not have. For P&L, 0 can be true
             return f;
         }
 

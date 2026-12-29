@@ -149,8 +149,13 @@ Account table, one row per account under its Master:
 - Unrealized, realized and total P&L for the day
 - Account balance
 
-**Verify** which of these money figures NinjaTrader supplies for each connection type. Show a blank, not zero, when one
-is missing.
+Checked on NinjaTrader 8.1.9.1, 2026-12-29, on Tradovate accounts and on Sim accounts over that connection: balance is
+supplied on both. Realized P&L is after commission, and on Sim it equals the sum of the day's trades. The Tradovate
+accounts had no trades that day, so their P&L was 0 and is still to be seen with a trade.
+
+NinjaTrader reports a figure it does not have as 0, never as missing. A balance of 0 is therefore shown as a blank, and so
+is every figure of an account that is not connected. A P&L of 0 is shown as 0.00, because it can be true. **Verify** this
+again for any other connection type.
 
 ### Trading performance
 

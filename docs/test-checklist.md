@@ -120,7 +120,7 @@ Keep NinjaTrader's Accounts tab in view to compare.
 | # | Do | Expect |
 |---|---|---|
 | D1 | Copying off. Open the copier window | It opens on the Dashboard. Every account is listed under its group, with positions and no targets. "Nothing is copying" |
-| D2 | Compare unrealized, realized and balance with the Accounts tab | The same figures, blank where NinjaTrader has none |
+| D2 | Compare unrealized, realized and balance with the Accounts tab | The same figures. Blank for an account that is not connected, or whose balance is 0 |
 | D3 | Execution Mode on. M buys 2, then sells 2 | Followers show "Long 2 of 2", then Flat. Filled goes up by one per Follower for each of M's fills. Copy delay and slippage appear |
 | D4 | Trading performance | One more trade for M and each Follower. The result matches the change in realized P&L, commission included |
 | D5 | Copying on, M long 1. F1 sells 1 by hand | F1 shows "Flat, target Long 1" in amber and the tile counts one less in sync. Back in line after RESET, and the order counts are not set to 0 |
