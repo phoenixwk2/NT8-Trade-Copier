@@ -149,8 +149,11 @@ in 0.2.3 is covered only by its automated test.
 | W5 | Passed. The log shows RESET cancelled at the position-sync prompt. F1's buy had an ATM bracket, so RESET asked about its orders first and they were left. The group name and the usable chart are as seen by the user |
 | W6 | Passed. Asking, Keep open and Close window are as seen by the user. The logs show copying still on afterwards: a buy and a close on M were copied to both Followers |
 | O3 | Passed, in the W6 check. Turned on from the new window, which was closed by then. M's ATM entry: each Follower got its own stop and target sharing one OCO id |
+| W7 | Passed as seen by the user. Nothing in either log contradicts it |
+| W8 | Passed. The logs show the workspace saved, the restart and the group loaded with copying off. The window was saved at its new size. Its place and size after the restart are as seen by the user |
+| W9 | Passed. Copying went on in the other workspace: a buy and a close on M were copied to both Followers. The New menu there opened a second window, as the code suggested, showing the same groups at the same size. Closing it left the first as it was |
 
-**Open:** W7 to W12, then E1, R1 and A1 once through the new window.
+**Open:** W10 to W12, then E1, R1 and A1 once through the new window.
 
 ## Watched in live use
 
