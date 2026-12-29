@@ -36,7 +36,9 @@ properties), not in Visual Studio.
 ## Test
 
 The automated tests run the real engine against a simulated NinjaTrader, so they need neither NinjaTrader nor an
-account. Every test must pass before a merge.
+account. Every test must pass before a merge: GitHub runs them on each pull request (`.github/workflows/ci.yml`) and
+refuses the merge if they fail. The add-on itself is not built there, because that needs NinjaTrader's DLLs, so build it
+locally after changing `TradeCopierAddOn.cs` or `CopierWindow.cs`, which the tests leave out.
 
 ```powershell
 dotnet run --project tests/TradeCopier.Tests.csproj -c Release

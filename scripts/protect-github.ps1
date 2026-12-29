@@ -4,9 +4,10 @@
 
 .DESCRIPTION
   main:     no direct pushes, so changes arrive only through a pull request that someone with write access merges.
-            It cannot be deleted or force-pushed. No approval is required.
+            It cannot be deleted or force-pushed. No approval is required. The CI test job must pass first.
   pull requests: only collaborators can open them.
   v* tags:  cannot be deleted, moved or overwritten. New ones can still be pushed.
+  security: Dependabot alerts and security updates, secret scanning and push protection are turned on.
   Nobody is on the bypass list, so the rules apply to the owner too.
 
   Needs the GitHub CLI, signed in as an admin of the repository.
@@ -34,6 +35,11 @@ $mainRules = @(
         require_code_owner_review         = $false
         require_last_push_approval        = $false
         required_review_thread_resolution = $false
+    } },
+    # The job in .github/workflows/ci.yml. 15368 is GitHub Actions, so nothing else can report it.
+    @{ type = 'required_status_checks'; parameters = @{
+        strict_required_status_checks_policy = $false
+        required_status_checks = @( @{ context = 'test'; integration_id = 15368 } )
     } }
 )
 $policy = if ($AllowOutsidePullRequests) { 'all' } else { 'collaborators_only' }
@@ -54,6 +60,7 @@ $rulesets = @(
 if ($DryRun) {
     foreach ($r in $rulesets) { $r | ConvertTo-Json -Depth 6 }
     Write-Host "Who can open pull requests: $policy"
+    Write-Host "Would turn on: Dependabot alerts and security updates, secret scanning, push protection"
     return
 }
 
@@ -74,6 +81,17 @@ foreach ($r in $rulesets) {
 gh api --method PATCH "repos/$Repo" -f "pull_request_creation_policy=$policy" --silent
 if ($LASTEXITCODE -ne 0) { throw "Could not set who can open pull requests." }
 Write-Host "Saved: pull requests can be opened by $policy"
+
+gh api --method PUT "repos/$Repo/vulnerability-alerts" --silent
+if ($LASTEXITCODE -ne 0) { throw "Could not turn on Dependabot alerts." }
+gh api --method PUT "repos/$Repo/automated-security-fixes" --silent
+if ($LASTEXITCODE -ne 0) { throw "Could not turn on Dependabot security updates." }
+@{ security_and_analysis = @{
+    secret_scanning                 = @{ status = 'enabled' }
+    secret_scanning_push_protection = @{ status = 'enabled' }
+} } | ConvertTo-Json -Depth 4 | gh api --method PATCH "repos/$Repo" --input - --silent
+if ($LASTEXITCODE -ne 0) { throw "Could not turn on secret scanning." }
+Write-Host "Saved: Dependabot alerts and security updates, secret scanning, push protection"
 
 Write-Host "`nRules now in force on main:"
 gh api "repos/$Repo/rules/branches/main" --jq '.[].type'
