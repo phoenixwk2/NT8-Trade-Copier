@@ -14,7 +14,7 @@ using System.Windows.Threading;
 namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 {
     /// <summary>
-    /// Everything inside the Trade Copier window: status strip, Copy Groups tab and the questions the engine asks. It
+    /// Everything inside the Trade Copier window: status strip, the tabs and the questions the engine asks. It
     /// only shows and drives CopyGroups, so it can be closed and opened again while copying.
     /// </summary>
     internal sealed class CopierView : Grid, ICopyPrompts
@@ -26,6 +26,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private readonly GroupEditor editor = new GroupEditor();
         private readonly TextBlock noGroup = Theme.Label("Add a Copy Group to choose its Master, Followers and settings.", Theme.Dim);
         private readonly TextBlock loadProblem = Theme.Label("", Theme.Amber);
+        private readonly Button groupsTab = Theme.Tab("Copy Groups");
+        private readonly Button loggingTab = Theme.Tab("Logging");
+        private readonly LoggingTab logging;
+        private readonly Grid groupsBody = new Grid();
         private readonly Grid body = new Grid { Margin = new Thickness(10) };
         private readonly DispatcherTimer timer;
 
@@ -42,9 +46,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             this.groups = groups;
             Background = Theme.Outer;
             UseLayoutRounding = true;
+            logging = new LoggingTab(groups);
             Build();
+            ShowTab(false);
 
-            strip.RowClicked += Select;
+            strip.RowClicked += e => { ShowTab(false); Select(e); };
             strip.ToggleClicked += OnToggle;
             strip.ResetClicked += OnReset;
             editor.Edited += Refresh;
@@ -52,6 +58,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             editor.DiscardClicked += () => Show(editor.Engine);
             editor.RemoveClicked += OnRemove;
             addButton.Click += (s, e) => OnAdd();
+            groupsTab.Click += (s, e) => ShowTab(false);
+            loggingTab.Click += (s, e) => ShowTab(true);
+            logging.DebugChanged += Refresh;
+            logging.OpenFolderClicked += OpenLogFolder;
 
             groups.Changed += PostReload;
             Reload();
@@ -67,6 +77,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         {
             detached = true;
             timer.Stop();
+            logging.Detach();
             groups.Changed -= PostReload;
             foreach (CopyEngine e in engines) e.StatusChanged -= PostRefresh;
             if (question != null) question.Close(question.SafeAnswer);
@@ -90,34 +101,28 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             loadProblem.Margin = new Thickness(2, 8, 2, 0);
             Theme.Place(body, loadProblem, 1, 0);
 
-            TextBlock tabText = Theme.Label("Copy Groups", null, true);
-            Border tab = new Border
-            {
-                Background = Theme.Panel, BorderBrush = Theme.Line, BorderThickness = new Thickness(1, 0, 1, 0), Margin = new Thickness(0, 12, 0, 0),
-                HorizontalAlignment = HorizontalAlignment.Left,
-                Child = new Border { BorderBrush = Theme.Blue, BorderThickness = new Thickness(0, 2, 0, 0), Padding = new Thickness(18, 6, 18, 6), Child = tabText }
-            };
-            Theme.Place(body, tab, 2, 0);
+            StackPanel tabs = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 12, 0, 0) };
+            tabs.Children.Add(groupsTab);
+            tabs.Children.Add(loggingTab);
+            Theme.Place(body, tabs, 2, 0);
 
-            Grid tabBody = new Grid();
-            tabBody.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
-            tabBody.ColumnDefinitions.Add(new ColumnDefinition());
+            groupsBody.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(180) });
+            groupsBody.ColumnDefinitions.Add(new ColumnDefinition());
             StackPanel left = new StackPanel { Margin = new Thickness(10) };
             left.Children.Add(groupList);
             addButton.Margin = new Thickness(0, 8, 0, 0);
             left.Children.Add(addButton);
-            Theme.Place(tabBody, new Border { BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 1, 0), Child = Theme.Scroll(left) }, 0, 0);
+            Theme.Place(groupsBody, new Border { BorderBrush = Theme.Line, BorderThickness = new Thickness(0, 0, 1, 0), Child = Theme.Scroll(left) }, 0, 0);
             noGroup.HorizontalAlignment = HorizontalAlignment.Center;
-            Theme.Place(tabBody, noGroup, 0, 1);
-            Theme.Place(tabBody, editor, 0, 1);
-            Theme.Place(body, Theme.Box(tabBody), 3, 0);
+            Theme.Place(groupsBody, noGroup, 0, 1);
+            Theme.Place(groupsBody, editor, 0, 1);
+            Grid tabBodies = new Grid();
+            tabBodies.Children.Add(groupsBody);
+            tabBodies.Children.Add(logging);
+            Theme.Place(body, Theme.Box(tabBodies), 3, 0);
 
-            DockPanel foot = new DockPanel { Margin = new Thickness(0, 8, 0, 0) };
-            Button openLogs = Theme.Link("Open log folder");
-            openLogs.Click += (s, e) => OpenLogFolder();
-            DockPanel.SetDock(openLogs, Dock.Right);
-            foot.Children.Add(openLogs);
-            foot.Children.Add(Theme.Label(AccountDirectory.SimulationOnly ? "Simulation accounts only" : string.Empty, Theme.Dim));
+            TextBlock foot = Theme.Label(AccountDirectory.SimulationOnly ? "Simulation accounts only" : string.Empty, Theme.Dim);
+            foot.Margin = new Thickness(0, 8, 0, 0);
             Theme.Place(body, foot, 4, 0);
             Children.Add(body);
         }
@@ -125,6 +130,15 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         #endregion
 
         #region Showing
+
+        private void ShowTab(bool showLogging)
+        {
+            groupsBody.Visibility = showLogging ? Visibility.Collapsed : Visibility.Visible;
+            logging.Visibility = showLogging ? Visibility.Visible : Visibility.Collapsed;
+            Theme.SelectTab(groupsTab, !showLogging);
+            Theme.SelectTab(loggingTab, showLogging);
+            logging.Refresh();
+        }
 
         private void PostReload() { Dispatcher.InvokeAsync(Reload); }
         
@@ -187,6 +201,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             loadProblem.Text = groups.LoadProblem ?? string.Empty;
             loadProblem.Visibility = groups.LoadProblem != null ? Visibility.Visible : Visibility.Collapsed;
             addButton.IsEnabled = !editor.IsDirty;
+            loggingTab.Content = groups.Log.DebugOn ? "Logging (debug on)" : "Logging";
+            logging.Refresh();
             ShowGroupList();
         }
 
@@ -279,8 +295,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         {
             try
             {
-                Directory.CreateDirectory(groups.LogFolder);
-                Process.Start(groups.LogFolder);
+                Directory.CreateDirectory(groups.Log.Folder);
+                Process.Start(groups.Log.Folder);
             }
             catch (Exception exc) { Warn("The log folder could not be opened: " + exc.Message); }
         }

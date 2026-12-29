@@ -1,7 +1,7 @@
 # Sim test checklist
 
-Detailed steps for the [acceptance checklist](spec.md#acceptance-checklist). This version covers the engine and
-the window, build steps 2 and 3. Steps for full logging and the Dashboard come with those steps.
+Detailed steps for the [acceptance checklist](spec.md#acceptance-checklist). This version covers the engine,
+the window and logging, build steps 2 to 4. Steps for the Dashboard come with that step.
 
 **Sim accounts only.** V5 must be off on every account used here. The automated tests in `tests/` cover the same cases
 against a simulated NinjaTrader. These steps check what a simulation cannot: how NinjaTrader itself behaves.
@@ -34,6 +34,19 @@ The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains acco
 | W10 | Copying ON, close NinjaTrader with the window open | NinjaTrader closes and does not hang. Note whether the window asks first |
 | W11 | Compile any NinjaScript while copying | Copying is off afterwards or still runs. Note which, and that the window agrees |
 | W12 | Disconnect a Follower's connection, if it has one of its own | "1 not connected" within about a second |
+
+## Logging
+
+| # | Do | Expect |
+|---|---|---|
+| L1 | Open the Logging tab | Debug log is off, 30 days, a note instead of the live log. All text readable |
+| L2 | Copying ON in Order Mode. Turn on Debug log, then M buys 1 at market with an ATM bracket | The tab says "debug on". Lines appear while you trade, newest at the bottom. Both Followers copy as before |
+| L3 | Scroll up in the live log while M's stop is dragged. Then select a few lines and press Ctrl+C | The lines you are reading stay in view. The copied lines can be pasted |
+| L4 | Turn off Debug log while still copying, then close M's position | The live log goes. The Followers close too. The log file has no DEBUG lines after the switch |
+| L5 | Copying ON in Order Mode with a limit on M, away from the market. Cancel F1's copy of it by hand, then cancel M's limit | A line starting with "Trade Copier" in NinjaTrader's Log tab. Note whether a box or sound comes with it |
+| L6 | Change 30 to 60, press Enter, turn on Debug log, restart NinjaTrader | 60 is still there. Debug is off |
+| L7 | With NinjaTrader closed, copy an old log file and name it `TradeCopier-2026-01-02.log`. Start NinjaTrader and open the copier | That file is gone. All other files are still there |
+| L8 | Charts open and debug on, trade for a few minutes | Charts and order entry feel as quick as before |
 
 ## Execution Mode
 

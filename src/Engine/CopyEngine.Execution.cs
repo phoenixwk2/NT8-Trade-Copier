@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Threading;
 using NinjaTrader.Cbi;
@@ -28,14 +29,21 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             job.Price = ex.Price;
 
             if (CopyMode == ModeOrder)
-                Enqueue(() => ProcessMasterFillTrackOnly(job));
+                Enqueue("Master fill", () => ProcessMasterFillTrackOnly(job));
             else
-                Enqueue(() => ProcessMasterFill(job));
+                Enqueue("Master fill", () => ProcessMasterFill(job));
+        }
+
+        private static string DescribeFill(FillJob job)
+        {
+            return "Master execution " + job.ExecutionId + ": " + job.Side + " " + job.Quantity + " " + job.Instrument.FullName + " @ " + Px(job.Price);
         }
 
         // Worker thread
         private void ProcessMasterFill(FillJob job)
         {
+            if (log.DebugOn) LogDebug(DescribeFill(job));
+
             // NinjaTrader reads happen first, outside syncLock
             Dictionary<Account, FollowerState> states = ReadFollowerStates(job.Instrument);
             List<PendingMove> moves = null;
@@ -55,7 +63,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (signedFill == 0)
                 {
                     outOfSync = true;
-                    Log("WARNING: Master execution " + job.ExecutionId + " has no side - NOT copied. Verify followers and RESET.");
+                    LogWarning("WARNING: Master execution " + job.ExecutionId + " has no side - NOT copied. Verify followers and RESET.");
                 }
                 else
                 {
@@ -85,6 +93,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         // moment each order is first processed.
         private void ProcessMasterFillTrackOnly(FillJob job)
         {
+            if (log.DebugOn) LogDebug(DescribeFill(job));
+
             lock (syncLock)
             {
                 if (!isCopyEnabled) return;
@@ -100,7 +110,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (signedFill == 0)
                 {
                     outOfSync = true;
-                    Log("WARNING: Master execution " + job.ExecutionId + " has no side - master position tracking may be wrong.");
+                    LogWarning("WARNING: Master execution " + job.ExecutionId + " has no side - master position tracking may be wrong.");
                 }
                 else
                 {
@@ -145,12 +155,15 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 }
 
                 int delta = target - current;
+                if (log.DebugOn)
+                    LogDebug(f.Name + " " + inst.FullName + ": holds " + FormatPos(st.Position) + ", ordered toward " + FormatPos(current)
+                        + ", target " + FormatPos(target) + (delta == 0 ? " - nothing to send" : string.Empty) + " [" + reason + "]");
                 if (delta == 0) continue;
 
                 string blocked = WhyBlocked(f, inst, delta, st.Connected);
                 if (blocked != null)
                 {
-                    Log(blocked);
+                    LogWarning(blocked);
                     Interlocked.Increment(ref ordersFailed);
                     outOfSync = true;
                     continue;
@@ -235,12 +248,14 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     trackedOrders[order] = t;
                 }
 
+                long started = Stopwatch.GetTimestamp();
                 try
                 {
                     m.Account.Submit(new Order[] { order });
                     Interlocked.Increment(ref ordersSent);
                     Log("  " + m.Account.Name + ": " + m.Action + " " + m.Quantity + " " + m.Instrument.FullName
                         + " (" + FormatPos(m.FromPos) + " -> " + FormatPos(m.ToPos) + ") [" + m.Reason + "]");
+                    if (log.DebugOn) LogDebug(m.Account.Name + ": Submit returned after " + MsSince(started));
                 }
                 catch (Exception exc)
                 {
@@ -253,7 +268,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     if (stillTracked)
                         RollbackMove(m, "Submit failed: " + exc.Message);
                     else
-                        Log("Submit error on " + m.Account.Name + " (already rolled back by reject): " + exc.Message);
+                        LogError("Submit error on " + m.Account.Name + " (already rolled back by reject): " + exc.Message);
                 }
             }
         }
@@ -269,7 +284,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
             Interlocked.Increment(ref ordersFailed);
             outOfSync = true;
-            Log("ERROR " + m.Account.Name + ": " + why + " - order NOT sent; will retry on next master fill or RESET");
+            LogError("ERROR " + m.Account.Name + ": " + why + " - order NOT sent; will retry on next master fill or RESET");
         }
 
         // Runs on NinjaTrader's thread. Reads the order first, then brief bookkeeping under syncLock.
@@ -279,6 +294,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (o == null) return;
 
             OrderState state = e.OrderState;
+            if (log.DebugOn) LogFollowerOrderEvent(o, e);
 
             if (!IsTerminal(state))
             {
@@ -320,6 +336,16 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             if (handled)
                 UpdateStatusAsync();
+        }
+
+        // Only the copier's own orders
+        private void LogFollowerOrderEvent(Order o, OrderEventArgs e)
+        {
+            string name = o.Name;
+            if (name == null || !name.StartsWith(OrderNamePrefix, StringComparison.Ordinal)) return;
+            string account = o.Account != null ? o.Account.Name : "?";      // must not throw: the order is handled after this
+            LogDebug(account + " order " + ShortId(o.OrderId) + " " + e.OrderState + ": " + DescribeOrder(o) + ", filled " + o.Filled
+                + (e.AverageFillPrice > 0 ? " @ " + Px(e.AverageFillPrice) : string.Empty) + ", error " + e.Error + " [" + name + "]");
         }
 
         // Inside syncLock. Slippage = ticks the follower's average fill was WORSE than the master fill
@@ -390,7 +416,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             Interlocked.Increment(ref ordersFailed);
             outOfSync = true;
-            Log("ORDER " + state + " on " + t.AccountName + " (" + unfilled + " unfilled, " + detail
+            LogError("ORDER " + state + " on " + t.AccountName + " (" + unfilled + " unfilled, " + detail
                 + "). Will retry on next master fill; RESET to force now. See Log tab for broker message.");
         }
 
@@ -428,7 +454,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 {
                     working = true;
                     if ((DateTime.Now - kv.Value.SubmitTime).TotalSeconds > StuckOrderSeconds)
-                        Log("WARNING: Copier order on " + kv.Value.AccountName + " still " + s
+                        LogWarning("WARNING: Copier order on " + kv.Value.AccountName + " still " + s
                             + " after " + StuckOrderSeconds + "s - check it manually in the Orders tab");
                 }
             }

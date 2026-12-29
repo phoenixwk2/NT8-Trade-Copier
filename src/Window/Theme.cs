@@ -99,6 +99,53 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return b;
         }
 
+        /// <summary>A tab's header. Show which one is chosen with SelectTab.</summary>
+        public static Button Tab(string text)
+        {
+            Button b = Button(text);
+            b.Padding = new Thickness(18, 6, 18, 6);
+            b.FontWeight = FontWeights.SemiBold;
+            b.BorderThickness = new Thickness(0, 2, 0, 0);
+            return b;
+        }
+
+        public static void SelectTab(Button tab, bool selected)
+        {
+            tab.Background = selected ? Panel : Brushes.Transparent;
+            tab.BorderBrush = selected ? Blue : Brushes.Transparent;
+            tab.Foreground = selected ? Text : Dim;
+        }
+
+        /// <summary>A list that draws only the rows in view, so it can hold many.</summary>
+        public static ListBox List()
+        {
+            ListBox l = new ListBox { SelectionMode = SelectionMode.Extended };
+            Apply(l, Panel, Line);
+            l.BorderThickness = new Thickness(0);
+            VirtualizingPanel.SetVirtualizationMode(l, VirtualizationMode.Recycling);
+            FrameworkElementFactory scroll = new FrameworkElementFactory(typeof(ScrollViewer), "scroll");
+            scroll.SetValue(ScrollViewer.CanContentScrollProperty, true);
+            scroll.SetValue(ScrollViewer.VerticalScrollBarVisibilityProperty, ScrollBarVisibility.Auto);
+            scroll.SetValue(ScrollViewer.HorizontalScrollBarVisibilityProperty, ScrollBarVisibility.Disabled);
+            scroll.SetValue(UIElement.FocusableProperty, false);
+            scroll.AppendChild(new FrameworkElementFactory(typeof(ItemsPresenter)));
+            l.Template = new ControlTemplate(typeof(ListBox)) { VisualTree = scroll };
+
+            FrameworkElementFactory item = new FrameworkElementFactory(typeof(Border), "item");
+            item.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            item.SetValue(Border.PaddingProperty, new Thickness(8, 1, 8, 1));
+            item.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+            ControlTemplate itemTemplate = new ControlTemplate(typeof(ListBoxItem)) { VisualTree = item };
+            Trigger chosen = new Trigger { Property = ListBoxItem.IsSelectedProperty, Value = true };
+            chosen.Setters.Add(new Setter(Border.BackgroundProperty, Chosen, "item"));
+            itemTemplate.Triggers.Add(chosen);
+            Style itemStyle = new Style(typeof(ListBoxItem));
+            itemStyle.Setters.Add(new Setter(Control.TemplateProperty, itemTemplate));
+            itemStyle.Setters.Add(new Setter(FrameworkElement.FocusVisualStyleProperty, null));
+            l.ItemContainerStyle = itemStyle;
+            return l;
+        }
+
         public static TextBox TextBox()
         {
             TextBox t = new TextBox

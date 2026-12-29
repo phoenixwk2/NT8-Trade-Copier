@@ -1665,7 +1665,7 @@ namespace TradeCopier.Tests
             }
         }
 
-        // ---------------------------------------------------------------- Lifetime and log
+        // ---------------------------------------------------------------- Lifetime
 
         public static void Dispose_ReleasesAccountsAndStopsCopying()
         {
@@ -1675,23 +1675,6 @@ namespace TradeCopier.Tests
                 b.Place(b.M, OrderAction.Buy, 1); b.Nets("stopped", 0);
                 b.Engine = null; b.Enable();
             }
-        }
-
-        public static void FileLog_WritesEveryLineInOrder()
-        {
-            string dir = Path.Combine(Path.GetTempPath(), "TradeCopierTests-" + Guid.NewGuid().ToString("N"));
-            try
-            {
-                using (FileLog log = new FileLog(dir)) for (int i = 0; i < 5000; i++) log.Write("line " + i);
-                string[] lines = File.ReadAllLines(Directory.GetFiles(dir, "TradeCopier-*.log").Single());
-                if (lines.Length != 5000 || Enumerable.Range(0, 5000).Any(i => !lines[i].EndsWith(" line " + i))) throw new Exception("lines lost or reordered: " + lines.Length);
-            }
-            finally { Directory.Delete(dir, true); }
-        }
-
-        public static void FileLog_BadFolderNeverThrows()
-        {
-            using (FileLog log = new FileLog("Z?:\\<bad>")) { log.Write("a"); log.Write("b"); }
         }
     }
 }

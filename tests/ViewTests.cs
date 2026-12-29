@@ -8,6 +8,7 @@ using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
@@ -102,6 +103,9 @@ namespace TradeCopier.Tests
                     if (d is UIElement && ((UIElement)d).Visibility != Visibility.Visible) return false;
                 return true;
             }
+
+            public ListBox Log { get { return All(View).OfType<ListBox>().Single(); } }
+            public string LogText { get { return string.Join("\n", Log.Items.Cast<LogLine>().Select(l => l.Text)); } }
 
             public void Click(string name)
             {
@@ -532,6 +536,95 @@ namespace TradeCopier.Tests
             });
         }
 
+        public static void View_LiveLogOnlyInDebugMode()
+        {
+            OnUiThread(() =>
+            {
+                using (Ui ui = new Ui())
+                {
+                    ListBox list = ui.Log;
+                    ui.Click("Logging");
+                    True(ui.Shows("Turn on Debug log") && list.Visibility != Visibility.Visible, "no live log while debug is off");
+                    ui.Check("Debug log", true);
+                    True(ui.Groups.Log.DebugOn, "debug on");
+                    ui.Click("Logging (debug on)");
+                    ui.Until(() => ui.LogText.Contains("Debug logging ON"), "the live log");
+
+                    // Copying goes on while debug is switched
+                    ui.Click("Copying for " + ui.B.Settings.Name);
+                    ui.Until(() => ui.Engine().GetStatus().Copying, "copying");
+                    ui.B.Place(ui.B.M, OrderAction.Buy, 1);
+                    ui.Until(() => ui.LogText.Contains("DEBUG Master execution"), "debug lines");
+                    ui.Check("Debug log", false);
+                    True(list.Visibility != Visibility.Visible && ui.Find<Button>("Logging", false) != null, "live log gone");
+                    ui.B.Place(ui.B.M, OrderAction.Buy, 1);
+                    ui.B.Nets("copied with debug on and off", 2, 2, 2);
+
+                    ui.Click("Copy Groups");
+                    True(ui.Shows("Mode") && !ui.Shows("Turn on Debug log"), "back on the Copy Groups tab");
+                }
+            });
+        }
+
+        public static void View_LiveLogKeepsTheLastLinesAndTheReadersPlace()
+        {
+            OnUiThread(() =>
+            {
+                using (Ui ui = new Ui())
+                {
+                    ui.Click("Logging");
+                    ui.Check("Debug log", true);
+                    for (int i = 0; i < FileLog.RecentLines; i++) ui.Groups.Log.Write(LogKind.Info, "line " + i);
+                    ui.Until(() => ui.LogText.EndsWith("line 999"), "the lines");
+                    Eq(FileLog.RecentLines, ui.Log.Items.Count, "lines kept");
+                    ScrollViewer scroll = (ScrollViewer)ui.Log.Template.FindName("scroll", ui.Log);
+                    True(scroll.ScrollableHeight > 0 && scroll.VerticalOffset >= scroll.ScrollableHeight - 1, "newest line in view");
+
+                    scroll.ScrollToVerticalOffset(500);
+                    ui.Pump();
+                    string reading = ((LogLine)ui.Log.Items[(int)scroll.VerticalOffset]).Text;
+                    for (int i = 0; i < 10; i++) ui.Groups.Log.Write(LogKind.Info, "more " + i);
+                    ui.Until(() => ui.LogText.EndsWith("more 9"), "more lines");
+                    Eq(FileLog.RecentLines, ui.Log.Items.Count, "lines kept");
+                    Eq(reading, ((LogLine)ui.Log.Items[(int)scroll.VerticalOffset]).Text, "top line while reading");
+                }
+            });
+        }
+
+        public static void View_DaysToKeepLogsCountWhenDoneTyping()
+        {
+            OnUiThread(() =>
+            {
+                using (Ui ui = new Ui())
+                {
+                    ui.Click("Logging");
+                    TextBox box = ui.Find<TextBox>("Days to keep logs");
+                    Action done = () => box.RaiseEvent(new KeyboardFocusChangedEventArgs(Keyboard.PrimaryDevice, 0, box, null) { RoutedEvent = Keyboard.LostKeyboardFocusEvent });
+                    Eq("30", box.Text, "default");
+                    ui.Type("Days to keep logs", "9");
+                    Thread.Sleep(1100);     // the window refreshes itself every second
+                    ui.Pump();
+                    Eq("9", box.Text, "typed so far");
+                    Eq(30, ui.Groups.Log.KeepDays, "while typing");
+                    ui.Type("Days to keep logs", "90");
+                    done();
+                    Eq(90, ui.Groups.Log.KeepDays, "in use");
+                    True(File.ReadAllText(ui.SettingsPath).Contains("keepLogDays=\"90\""), "saved");
+                    foreach (string bad in new[] { "0", "366", "", "x", "1.5" })
+                    {
+                        ui.Type("Days to keep logs", bad);
+                        done();
+                        ui.Pump();
+                        True(ui.Shows("must be 1 to 365"), "refused: " + bad);
+                        Eq(90, ui.Groups.Log.KeepDays, "in use after " + bad);
+                    }
+                    ui.Type("Days to keep logs", "45");
+                    ui.Open();      // closing the window is also done typing
+                    Eq(45, ui.Groups.Log.KeepDays, "after closing the window");
+                }
+            });
+        }
+
         // ---------------------------------------------------------------- pictures
 
         /// <summary>Draws the window's main states to PNG files, to be looked at. Run with: render folder</summary>
@@ -570,6 +663,14 @@ namespace TradeCopier.Tests
                     t.Tick += (s, e) => { t.Stop(); ui.Render(Path.Combine(folder, "4-question.png")); ui.Find<Button>("No").RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent)); };
                     t.Start();
                     ui.Click("RESET Evaluations");
+                    ui.Click("Logging");
+                    ui.Render(Path.Combine(folder, "6-logging-off.png"));
+                    ui.Check("Debug log", true);
+                    ui.B.F[0].RejectNext = 1;
+                    ui.B.Place(ui.B.M, OrderAction.Buy, 1, OrderType.Limit, 4990);
+                    ui.B.Place(ui.B.M, OrderAction.Buy, 1, OrderType.Limit, 4991);
+                    ui.Until(() => ui.LogText.Contains("4991"), "the live log");
+                    ui.Render(Path.Combine(folder, "7-logging-debug.png"));
                 }
                 using (Ui ui = new Ui(0)) ui.Render(Path.Combine(folder, "5-first-run.png"));
             });

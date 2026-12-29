@@ -12,9 +12,10 @@ namespace TradeCopier.Tests
 {
     internal static class Program
     {
-        private static readonly Type[] TestClasses = { typeof(EngineTests), typeof(GroupTests), typeof(ViewTests) };
+        private static readonly Type[] TestClasses = { typeof(EngineTests), typeof(GroupTests), typeof(LogTests), typeof(ViewTests) };
 
-        // Every public static method of the test classes is a test. An argument runs only the tests whose name contains it.
+        // Every public static method of the test classes is a test. An argument runs only the tests whose name contains it,
+        // or with a minus in front, only the others.
         private static int Main(string[] args)
         {
             if (args.Length == 2 && args[0] == "render")
@@ -25,7 +26,7 @@ namespace TradeCopier.Tests
 
             ThreadPool.SetMinThreads(32, 32);
             List<MethodInfo> tests = TestClasses.SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
-                .Where(m => m.GetParameters().Length == 0 && (args.Length == 0 || m.Name.Contains(args[0])))
+                .Where(m => m.GetParameters().Length == 0 && (args.Length == 0 || (args[0].StartsWith("-") ? !m.Name.Contains(args[0].Substring(1)) : m.Name.Contains(args[0]))))
                 .OrderByDescending(m => m.Name.StartsWith("Auto_")).ToList();       // the slow ones first
             int failed = 0;
             Stopwatch w = Stopwatch.StartNew();

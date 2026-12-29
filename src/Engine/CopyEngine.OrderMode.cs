@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using NinjaTrader.Cbi;
 
@@ -132,7 +133,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             if (StartsCopying(ev.State))
                 queuedOrders[o] = true;
-            Enqueue(() => ProcessMasterOrderEvent(ev));
+            Enqueue("Master order event", () => ProcessMasterOrderEvent(ev));
         }
 
         // States in which a master order not seen before is copied
@@ -146,6 +147,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         {
             bool unused;
             queuedOrders.TryRemove(ev.Order, out unused);
+
+            if (log.DebugOn)
+                LogDebug("Master order " + ShortId(ev.OrderId) + " " + ev.State + ": " + ev.Action + " " + ev.Quantity + " " + ev.Instrument.FullName
+                    + " " + TypeLabel(ev.Type) + PriceLabel(ev.Type, ev.LimitPrice, ev.StopPrice) + ", filled " + ev.Filled
+                    + (string.IsNullOrEmpty(ev.Oco) ? string.Empty : ", OCO " + ev.Oco));
 
             MirrorGroup g = null;
             bool ignored = false;
@@ -342,6 +348,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                         continue;
                     }
 
+                    if (log.DebugOn)
+                        LogDebug(f.Name + ": holds " + FormatPos(st.Position) + ", scaled quantity " + scaled + ", max position " + max);
+
                     if (isExit)
                         continue;       // held until the follower holds a position (released by ReconcileAll)
 
@@ -350,6 +359,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     int room = max - held - PendingEntryQty(f, ev.Instrument.FullName, dir);
 
                     int wanted = scaled - tw.QtyOffset;
+                    if (log.DebugOn)
+                        LogDebug(f.Name + ": room for " + room + " more on this side, wants " + wanted);
                     if (tw.QtyOffset > 0)
                         Log("  " + f.Name + ": already holds " + tw.QtyOffset + " of this order - sending " + wanted + " of " + scaled);
                     if (wanted <= 0)
@@ -411,7 +422,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             tw.Failed = true;
             Interlocked.Increment(ref ordersFailed);
             outOfSync = true;
-            Log(why + " - Order Mode does not retry; check follower, then RESET/flatten as needed");
+            LogWarning(why + " - Order Mode does not retry; check follower, then RESET/flatten as needed");
         }
 
         // Worker thread, no locks held. True if this Master exit was cancelled because its OCO sibling filled. The
@@ -549,7 +560,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         {
             if (!isCopyEnabled || CopyMode != ModeOrder) return;
             if (Interlocked.Exchange(ref reconcileQueued, 1) == 0)
-                Enqueue(RunReconcile);
+                Enqueue("Order check", RunReconcile);
         }
 
         private void RunReconcile()
@@ -570,7 +581,12 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 any = groups.Count > 0 || lateExits.Count > 0;
             }
             if (any)
+            {
+                Position p = e.Position;
+                if (log.DebugOn && p != null && p.Instrument != null)
+                    LogDebug("Follower position changed: " + p.Instrument.FullName + " " + FormatPos(SignedQty(p)));
                 RequestReconcile();
+            }
         }
 
         // Worker thread. Compares each open twin with what it should be and fixes the difference:
@@ -666,7 +682,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                         }
 
                         // Not while a market order of ours is about to change this position
-                        if (g.IsExit && desired > 0 && !HasTrackedOrderLocked(FollowerKey(tw.Account, g.Instrument)))
+                        bool marketOrderWorking = HasTrackedOrderLocked(FollowerKey(tw.Account, g.Instrument));
+                        if (log.DebugOn && (desired <= 0 || marketOrderWorking))
+                            LogDebug(tw.Account.Name + ": exit order " + ShortId(g.MasterId) + " stays held, position " + FormatPos(fpos)
+                                + (marketOrderWorking ? ", a market order is still working" : string.Empty));
+                        if (g.IsExit && desired > 0 && !marketOrderWorking)
                         {
                             TwinAction c = new TwinAction();
                             c.Kind = ActCreate;
@@ -709,7 +729,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                         {
                             // The Master cut its order to no more than this Follower has already filled
                             if (filled > desired) outOfSync = true;
-                            Log("  " + tw.Account.Name + ": order " + ShortId(g.MasterId) + " already filled " + filled + ", master now wants "
+                            WriteLog(filled > desired ? LogKind.Warning : LogKind.Info,
+                                "  " + tw.Account.Name + ": order " + ShortId(g.MasterId) + " already filled " + filled + ", master now wants "
                                 + desired + " - cancelling the rest" + (filled > desired ? " (follower is OUT OF SYNC)" : string.Empty));
                             continue;
                         }
@@ -719,7 +740,12 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     }
 
                     if (g.Type == OrderType.Market) continue;
-                    if (s != OrderState.Working && s != OrderState.Accepted && s != OrderState.PartFilled) continue;
+                    if (s != OrderState.Working && s != OrderState.Accepted && s != OrderState.PartFilled)
+                    {
+                        if (log.DebugOn)
+                            LogDebug(tw.Account.Name + ": order " + ShortId(g.MasterId) + " cannot be changed while " + s);
+                        continue;
+                    }
 
                     // Just after a partial fill the position can lag the order, which makes an exit look too small.
                     // Let it grow only if that lasts.
@@ -730,6 +756,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                         if (growWait > 0)
                         {
                             desired = tw.SentQty;
+                            if (log.DebugOn)
+                                LogDebug(tw.Account.Name + ": exit order " + ShortId(g.MasterId) + " part-filled, waiting for the position to settle");
                             if (minWait < 0 || growWait < minWait) minWait = growWait;
                         }
                     }
@@ -750,6 +778,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                             double wait = ModifyThrottleMs - sinceMs;
                             if (minWait < 0 || wait < minWait) minWait = wait;
                             needsChange = false;
+                            if (log.DebugOn)
+                                LogDebug(tw.Account.Name + ": change of order " + ShortId(g.MasterId) + " throttled for " + (int)Math.Ceiling(wait) + " ms");
                         }
                     }
                     if (needsChange)
@@ -888,6 +918,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
             if (abort) return;
 
+            long started = Stopwatch.GetTimestamp();
             try
             {
                 tw.Account.Submit(new Order[] { order });
@@ -895,6 +926,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 Log("  " + tw.Account.Name + ": " + action + " " + a.Qty + " " + g.Instrument.FullName + " "
                     + TypeLabel(g.Type) + PriceLabel(g.Type, a.Limit, a.Stop)
                     + " [" + (g.IsExit ? "EXIT" : "ENTRY") + " " + ShortId(g.MasterId) + "]");
+                if (log.DebugOn)
+                    LogDebug(tw.Account.Name + ": Submit returned after " + MsSince(started) + (oco.Length > 0 ? ", OCO " + oco : string.Empty));
             }
             catch (Exception exc)
             {
@@ -909,16 +942,19 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (stillTracked)
                     FailTwin(tw, "ERROR " + tw.Account.Name + ": Submit failed: " + exc.Message);
                 else
-                    Log("Submit error on " + tw.Account.Name + " (already handled by reject): " + exc.Message);
+                    LogError("Submit error on " + tw.Account.Name + " (already handled by reject): " + exc.Message);
             }
         }
 
         // Worker thread, no locks held
         private void ExecuteCancel(TwinAction a)
         {
+            long started = Stopwatch.GetTimestamp();
             try
             {
                 a.Twin.Account.Cancel(new Order[] { a.Order });
+                if (log.DebugOn)
+                    LogDebug(a.Twin.Account.Name + ": Cancel of order " + ShortId(a.Twin.Group.MasterId) + " returned after " + MsSince(started));
             }
             catch (Exception exc)
             {
@@ -931,7 +967,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 }
 
                 outOfSync = true;
-                Log("ERROR " + a.Twin.Account.Name + ": Cancel failed: " + exc.Message + " - check the order manually");
+                LogError("ERROR " + a.Twin.Account.Name + ": Cancel failed: " + exc.Message + " - check the order manually");
                 UpdateStatusAsync();
             }
         }
@@ -939,6 +975,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         // Worker thread, no locks held
         private void ExecuteChange(TwinAction a)
         {
+            long started = Stopwatch.GetTimestamp();
             try
             {
                 Order o = a.Order;
@@ -948,11 +985,12 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 a.Twin.Account.Change(new Order[] { o });
                 Log("  " + a.Twin.Account.Name + ": MODIFY " + ShortId(a.Twin.Group.MasterId) + " qty " + a.Qty
                     + PriceLabel(a.Twin.Group.Type, a.Limit, a.Stop));
+                if (log.DebugOn) LogDebug(a.Twin.Account.Name + ": Change returned after " + MsSince(started));
             }
             catch (Exception exc)
             {
                 outOfSync = true;
-                Log("ERROR " + a.Twin.Account.Name + ": Change failed: " + exc.Message
+                LogError("ERROR " + a.Twin.Account.Name + ": Change failed: " + exc.Message
                     + " - follower order may not match master; not retried");
                 UpdateStatusAsync();
             }
@@ -967,7 +1005,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
             Interlocked.Increment(ref ordersFailed);
             outOfSync = true;
-            Log(why + " - order NOT sent; Order Mode does not retry");
+            LogError(why + " - order NOT sent; Order Mode does not retry");
             UpdateStatusAsync();
         }
 
@@ -1025,7 +1063,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     tw.Failed = true;
                     Interlocked.Increment(ref ordersFailed);
                     outOfSync = true;
-                    Log("ORDER Cancelled on " + tw.Account.Name + " (not requested by copier, " + detail
+                    LogWarning("ORDER Cancelled on " + tw.Account.Name + " (not requested by copier, " + detail
                         + ") for master order " + ShortId(g.MasterId) + " - follower may be out of sync");
                 }
 
@@ -1038,7 +1076,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 tw.Failed = true;
                 Interlocked.Increment(ref ordersFailed);
                 outOfSync = true;
-                Log("ORDER " + state + " on " + tw.Account.Name + " for master order " + ShortId(g.MasterId)
+                LogError("ORDER " + state + " on " + tw.Account.Name + " for master order " + ShortId(g.MasterId)
                     + " (" + detail + "). Not retried; see Log tab for broker message.");
             }
 

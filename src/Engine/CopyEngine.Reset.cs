@@ -36,7 +36,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                 found = ResolveAccounts();
                 foreach (string name in found.Missing)
-                    Log("WARNING: account '" + name + "' not found - RESET leaves it out");
+                    LogWarning("WARNING: account '" + name + "' not found - RESET leaves it out");
                 if (found.Master == null || found.Followers.Count == 0)
                 {
                     Warn(prompts, "Master and at least one follower must be configured and found.");
@@ -83,7 +83,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         private void EnqueueReset(List<SyncItem> confirmed, List<LeftoverOrder> shown, List<LeftoverOrder> cancelFirst)
         {
-            Enqueue(() =>
+            Enqueue("RESET", () =>
             {
                 try { RunReset(confirmed, shown, cancelFirst); }
                 finally { EndResetHold(); }
@@ -217,7 +217,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private void AbortReset(string why)
         {
             outOfSync = true;
-            Log("RESET aborted: " + why + " - no position orders sent. Check the accounts, then RESET again");
+            LogWarning("RESET aborted: " + why + " - no position orders sent. Check the accounts, then RESET again");
             UpdateStatusAsync();
         }
 
@@ -228,7 +228,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (HasWorkingCopierOrders())
             {
                 outOfSync = true;
-                Log("RESET aborted: copier orders still working");
+                LogWarning("RESET aborted: copier orders still working");
                 UpdateStatusAsync();
                 return;
             }
@@ -268,7 +268,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (!cancelled)
                 {
                     outOfSync = true;
-                    Log("RESET aborted: tagged follower orders could not be cancelled");
+                    LogWarning("RESET aborted: tagged follower orders could not be cancelled");
                     UpdateStatusAsync();
                     return;
                 }
@@ -322,7 +322,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (needed.Count > 0)
                 {
                     outOfSync = true;
-                    Log("RESET aborted: follower orders still working or held and followers need position changes");
+                    LogWarning("RESET aborted: follower orders still working or held and followers need position changes");
                     UpdateStatusAsync();
                     return;
                 }
@@ -383,7 +383,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 ReconcileAll();
             }
             if (notRebuilt > 0)
-                Log("RESET: " + notRebuilt + " failed follower entry order(s) NOT rebuilt - position OUT OF SYNC stays until the master order is gone or copying is re-enabled");
+                LogWarning("RESET: " + notRebuilt + " failed follower entry order(s) NOT rebuilt - position OUT OF SYNC stays until the master order is gone or copying is re-enabled");
             RecheckMasterConnection();
             UpdateStatusAsync();
         }

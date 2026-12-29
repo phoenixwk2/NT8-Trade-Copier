@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using NinjaTrader.Cbi;
 
@@ -174,7 +175,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             UpdateStatusAsync();
 
             bool mismatch = plan.Count > 0;
-            Enqueue(() => RunEnable(gen, mismatch, adoptFresh, cancelOrphans, previewed));
+            Enqueue("Enable", () => RunEnable(gen, mismatch, adoptFresh, cancelOrphans, previewed));
             return true;
         }
 
@@ -222,7 +223,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (TotalFilled(orphans) != filledBefore)
                 {
                     mismatch = true;
-                    Log("WARNING: an orphan order filled instead of being cancelled - check follower positions");
+                    LogWarning("WARNING: an orphan order filled instead of being cancelled - check follower positions");
                 }
                 if (orderMode) ap = BuildAdoptionPlan(adoptFresh, previewed);
                 orphans = orderMode ? ap.Orphans : ReadLeftoverTaggedOrders();
@@ -260,6 +261,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (enabled)
                 Log("Copying ENABLED (" + ModeName() + " mode)"
                     + (mismatch ? " (followers out of sync)" : ""));
+
+            if (enabled && log.DebugOn)
+                LogDebug("Settings: " + settings.Describe());
 
             if (enabled)
                 StartAutoCorrect();
@@ -330,13 +334,16 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                 if (before.SetEquals(after))
                 {
+                    if (log.DebugOn)
+                        LogDebug("Master positions read: " + (snap.Net.Count == 0 ? "flat" : string.Join(", ", snap.Net.Select(kv => kv.Key + " " + FormatPos(kv.Value))))
+                            + ", " + after.Count + " execution(s) already known");
                     snap.Stable = true;
                     return snap;
                 }
                 Thread.Sleep(SnapshotRetryDelayMs);
             }
 
-            Log("WARNING: Master kept filling during snapshot - verify followers and RESET when the master is idle");
+            LogWarning("WARNING: Master kept filling during snapshot - verify followers and RESET when the master is idle");
             snap.Stable = false;
             return snap;
         }
@@ -393,7 +400,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                 if ((DateTime.UtcNow - start).TotalMilliseconds > AdoptSettleMaxMs)
                 {
-                    Log("WARNING: orders kept filling while they were being adopted - check follower quantities");
+                    LogWarning("WARNING: orders kept filling while they were being adopted - check follower quantities");
                     snap.Stable = false;
                     return snap;
                 }

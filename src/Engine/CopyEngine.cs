@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Threading;
 using NinjaTrader.Cbi;
 
@@ -49,7 +50,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         #region Fields
 
-        private readonly Action<string> writeLog;
+        private readonly ICopyLog log;
 
         // Replaced as a whole and only while unlocked (see IsLocked), never changed in place
         private volatile CopyGroupSettings settings;
@@ -165,11 +166,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         #region Lifetime
 
-        /// <param name="writeLog">Must return at once and be safe from any thread; it is called with syncLock held.</param>
-        public CopyEngine(CopyGroupSettings settings, Action<string> writeLog)
+        public CopyEngine(CopyGroupSettings settings, ICopyLog log)
         {
             this.settings = settings.Clone();
-            this.writeLog = writeLog;
+            this.log = log;
             StartWorker();
             Connection.ConnectionStatusUpdate += OnConnectionStatusUpdate;
         }
@@ -274,14 +274,14 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     catch (Exception exc)
                     {
                         outOfSync = true;
-                        Log("WORKER ERROR: " + exc.Message);
+                        LogError("WORKER ERROR: " + exc.Message);
                         UpdateStatusAsync();
                     }
                 }
             }
             catch (Exception exc)
             {
-                Log("Worker stopped: " + exc.Message);
+                LogError("Worker stopped: " + exc.Message);
             }
         }
 
@@ -293,10 +293,23 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             catch (Exception) { }
         }
 
-        private void Enqueue(System.Action job)
+        // what: named in the debug log, with how long the job waited and took
+        private void Enqueue(string what, System.Action job)
         {
             BlockingCollection<System.Action> q = jobQueue;
             if (q == null || terminated) return;
+            if (log.DebugOn)
+            {
+                System.Action plain = job;
+                long queued = Stopwatch.GetTimestamp();
+                job = () =>
+                {
+                    string waited = MsSince(queued);
+                    long started = Stopwatch.GetTimestamp();
+                    try { plain(); }
+                    finally { LogDebug(what + ": waited " + waited + ", took " + MsSince(started) + ", " + q.Count + " job(s) waiting"); }
+                };
+            }
             try { q.Add(job); }
             catch (InvalidOperationException) { }
         }
@@ -313,7 +326,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             System.Action handler = StatusChanged;
             if (handler == null || terminated) return;
             try { handler(); }
-            catch (Exception exc) { Log("Status display error: " + exc.Message); }
+            catch (Exception exc) { LogError("Status display error: " + exc.Message); }
         }
 
         public CopyStatus GetStatus()
@@ -334,13 +347,26 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         private void Warn(ICopyPrompts prompts, string text)
         {
-            Log("WARNING: " + text.Replace("\n", " "));
+            LogWarning("WARNING: " + text.Replace("\n", " "));
             prompts.Warn(text);
         }
 
-        private void Log(string msg)
+        private void Log(string msg) { WriteLog(LogKind.Info, msg); }
+        private void LogWarning(string msg) { WriteLog(LogKind.Warning, msg); }
+        private void LogError(string msg) { WriteLog(LogKind.Error, msg); }
+
+        // Check log.DebugOn first, so that the text is not even built while debug is off
+        private void LogDebug(string msg) { WriteLog(LogKind.Debug, "DEBUG " + msg); }
+
+        private void WriteLog(LogKind kind, string msg)
         {
-            writeLog("[" + settings.Name + "] " + msg);
+            log.Write(kind, "[" + settings.Name + "] " + msg);
+        }
+
+        private static string MsSince(long timestamp)
+        {
+            double ms = (Stopwatch.GetTimestamp() - timestamp) * 1000.0 / Stopwatch.Frequency;
+            return ms.ToString("0.0", System.Globalization.CultureInfo.InvariantCulture) + " ms";
         }
 
         #endregion

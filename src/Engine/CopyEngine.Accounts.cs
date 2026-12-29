@@ -43,13 +43,13 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                     if (accName == s.MasterAccount)
                     {
-                        Log("WARNING: '" + accName + "' is the master - ignored as a follower");
+                        LogWarning("WARNING: '" + accName + "' is the master - ignored as a follower");
                         continue;
                     }
 
                     if (!seen.Add(accName))
                     {
-                        Log("WARNING: '" + accName + "' selected more than once - duplicate ignored");
+                        LogWarning("WARNING: '" + accName + "' selected more than once - duplicate ignored");
                         continue;
                     }
 
@@ -239,7 +239,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             // Captured now, so a drop that recovers before the worker runs is still seen
             bool lost = e.Connection != null && e.Connection == master.Connection && e.Status != ConnectionStatus.Connected;
-            Enqueue(() => CheckMasterConnection(lost));
+            Enqueue("Connection check", () => CheckMasterConnection(lost));
         }
 
         // Worker thread. A Master disconnect only flags the group and logs; it never sends orders.
@@ -253,7 +253,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             {
                 masterDown = true;
                 outOfSync = true;
-                Log("WARNING: Master '" + masterAccount.Name + "' disconnected - copying stays ON, but fills made while it is "
+                LogWarning("WARNING: Master '" + masterAccount.Name + "' disconnected - copying stays ON, but fills made while it is "
                     + "disconnected may be missed. Flagged OUT OF SYNC until RESET or the next enable.");
                 UpdateStatusAsync();
             }

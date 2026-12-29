@@ -10,6 +10,26 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
+## 0.4.0 - 2026-12-29 - build step 4, logging (Sim check: L1 to L8, not run yet)
+
+Branch `feat/logging`. How orders are copied is unchanged.
+
+**C18 - Logging in full**
+- Was: one file per day, kept for ever, with no size limit and no debug detail. The window could only open the folder.
+- Now: a Logging tab with a debug switch, the number of days to keep log files, and the live log while debug is on. Debug
+  can be switched while copying and is off at every start. It adds each order event, why a copy was or was not sent, and
+  how long jobs waited and took. A file holds 10 MB at most, then `-2`, `-3` and so on follow.
+- Log files older than 30 days (1 to 365) are deleted at the first line of a run and of each day. Only names the add-on
+  gives its own files are deleted. If the settings file cannot be read, 365 days is used.
+- Warnings and errors also go to NinjaTrader's Log tab, starting with "Trade Copier".
+- Turning on a group with an account that is not a simulation account (C16) is now logged too. It only gave a message.
+- `settings.xml` has a new value, `keepLogDays`. Version 0.3.1 ignores it, and drops it at its next save.
+- Code: `src/FileLog.cs`, `src/Engine/ICopyLog.cs`, `src/Window/LoggingTab.cs`, `src/Groups`, and log calls in
+  `src/Engine`. Tests: `FileLog_*`, `Log_*`, `File_DaysToKeepLogsSurvive`, `Groups_LogDays*`, `View_LiveLog*`,
+  `View_DaysToKeepLogsCountWhenDoneTyping`. The engine tests now run with debug on.
+- Watch: whether NinjaTrader shows anything more than a line in the Log tab for an error. Its code for this cannot be read.
+  An order that stays stuck gives a warning at every Auto-Correct check, so it now repeats in the Log tab too.
+
 ## 0.3.1 - 2026-12-28 - found in Sim test W10 (Sim check: W6 and W10 passed)
 
 **C17 - No question while NinjaTrader is closing**. Commit `0ad3d69`. Branch `feat/copier-window`
@@ -40,7 +60,7 @@ that change undone.
   being unticked: now it is read once. Tests: `View_FailedDiskWriteCanBeSavedAgain`, `File_RepeatedFollowerIsReadOnce`.
 - Code: `src/Groups`, `src/Window`, `src/TradeCopierAddOn.cs`. Tests: `File_*`, `Groups_*`, `View_*`.
 - Watch: the title bar, workspaces and closing with NinjaTrader are not covered by the automated tests, only by W1 to W12.
-- Gone until build step 4: the live log. "Open log folder" opens the files.
+- Gone until build step 4 (C18): the live log. "Open log folder" opens the files.
 
 **C16 - Accounts that are not simulation accounts are refused**. Commits `facee8e` and `6cfc8d7`
 - Was: the test window did not list them, and nothing else checked.
