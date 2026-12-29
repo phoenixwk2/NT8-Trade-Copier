@@ -151,7 +151,12 @@ says otherwise: ATM strategy None on M, multiplier off, max position 10, Auto-Co
 
 ## Results
 
-**1.0.0.** N1 and N2 **open**.
+**1.0.0.** Installed 2026-12-29.
+
+| Steps | Result |
+|---|---|
+| N1 | Passed. 1.0.0 loaded, with the saved group and copying off. Live accounts are listed, as seen by the user |
+| N2 | Passed in both logs. M's buy and close of 1 were each copied once to both Followers. No trade on a live account yet |
 
 **0.5.0, acceptance.** Run 2026-12-29: S1 to S6 passed. Checked against the copier's log and NinjaTrader's own log.
 

@@ -10,7 +10,7 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
-## 1.0.0 - 2026-12-29 - acceptance checklist passed (Sim check: open)
+## 1.0.0 - 2026-12-29 - acceptance checklist passed (Sim check: N1 and N2, passed 2026-12-29)
 
 Branch `feat/allow-live-accounts`. How orders are copied is unchanged.
 
