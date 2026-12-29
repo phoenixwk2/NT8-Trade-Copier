@@ -10,7 +10,7 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`.
 
-## 0.2.4 - 2026-12-28 - found in Sim test C3 (Sim check: not done yet)
+## 0.2.4 - 2026-12-28 - found in Sim test C3 (Sim check: E8 passed)
 
 **C14 - Execution Mode could be turned on over Order Mode's working copies without a word** (24). Commit `c6b726e`
 - Was: only Order Mode looked for copies left working. Turning on Execution Mode said nothing, so a copy could fill on
