@@ -144,7 +144,12 @@ says otherwise: ATM strategy None on M, multiplier off, max position 10, Auto-Co
 
 ## Results
 
-**0.5.0, acceptance.** Under way.
+**0.5.0, acceptance.** Under way. Checked against the copier's log and NinjaTrader's own log.
+
+| Steps | Result |
+|---|---|
+| S1 | Passed. Each Follower went long 2, long 4, long 2, short 2, flat, with one order per Master fill. The reversal was one order for 4. 10 sent, 10 filled |
+| S2 | Passed. Yes at the prompt. M bought 2: F2 bought 1, and F1's order for 3 was BLOCKED, with a warning in NinjaTrader's log. M sold 2: both went flat. The OUT OF SYNC display is as seen by the user |
 
 Accepted from earlier rounds, by the user's decision of 2026-12-29. Recorded on Sim only for 0.2.0, but covered by automated
 tests on the current build: E7, O5 to O8, R3 to R5 and A2 to A4. S2 repeats R3's prompt.
