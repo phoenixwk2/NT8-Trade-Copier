@@ -62,8 +62,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return problem;
         }
 
-        public string Save(CopyEngine engine, CopyGroupSettings value)
+        /// <param name="applied">True if the group now uses the settings, even if writing them to disk failed.</param>
+        public string Save(CopyEngine engine, CopyGroupSettings value, out bool applied)
         {
+            applied = false;
             string problem;
             lock (gate)
             {
@@ -77,6 +79,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (!s.MultiplierFitsMode) return "Order Mode needs a whole-number quantity multiplier.";
                 if (!engines.Contains(engine) || !engine.TrySetSettings(s))
                     return "The group is in use or was removed, so nothing was saved.";
+                applied = true;
                 log.Write("[" + s.Name + "] Settings saved");
                 problem = WriteFile();
             }

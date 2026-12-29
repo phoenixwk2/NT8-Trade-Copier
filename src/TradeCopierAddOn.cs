@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
+using System.Linq;
 using System.Windows;
 using NinjaTrader.Gui;
 using NinjaTrader.Gui.Tools;
@@ -8,7 +9,7 @@ using NinjaTrader.Gui.Tools;
 namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 {
     /// <summary>
-    /// Adds Control Center > New > Trade Copier and owns the copy engines, so copying outlives the window.
+    /// Adds Control Center > New > Trade Copier and owns the Copy Groups, so copying outlives the window.
     /// </summary>
     public class TradeCopierAddOn : AddOnBase
     {
@@ -17,9 +18,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         private readonly object ownerLock = new object();
         private bool closed;
-        private FileLog log;
-        private List<CopyEngine> engines;
-        private EngineTestWindow window;
+        private CopyGroups groups;
+        private readonly List<CopierWindow> windows = new List<CopierWindow>();
 
         protected override void OnStateChange()
         {
@@ -36,7 +36,15 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         protected override void OnWindowCreated(Window window)
         {
-            // Called for every NinjaTrader window, on that window's own thread.
+            // Called for every NinjaTrader window, on that window's own thread. Copier windows that NinjaTrader restored
+            // with a workspace get their groups here.
+            CopierWindow copierWindow = window as CopierWindow;
+            if (copierWindow != null)
+            {
+                Attach(copierWindow);
+                return;
+            }
+
             ControlCenter controlCenter = window as ControlCenter;
             if (controlCenter == null || menuItem != null)
                 return;
@@ -65,58 +73,65 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             newMenu  = null;
         }
 
-        private void OnMenuItemClick(object sender, RoutedEventArgs e)
+        // Shows the copier window of the current workspace, or opens one
+        private async void OnMenuItemClick(object sender, RoutedEventArgs e)
         {
+            List<CopierWindow> open;
+            lock (ownerLock) { open = windows.ToList(); }
+            foreach (CopierWindow w in open)
+            {
+                try
+                {
+                    if (await w.Dispatcher.InvokeAsync<bool>(w.TryActivate)) return;
+                }
+                catch (OperationCanceledException) { }      // its thread has ended
+            }
+
+            // NinjaTrader spreads its windows over a few threads
+            _ = Core.Globals.RandomDispatcher.BeginInvoke(new Action(() =>
+            {
+                CopierWindow w = new CopierWindow();
+                if (Attach(w)) w.Show();
+            }));
+        }
+
+        // On the window's own thread. Returns false if the add-on is closing.
+        private bool Attach(CopierWindow window)
+        {
+            CopyGroups shown;
             lock (ownerLock)
             {
-                if (closed) return;
-
-                // Created on first use: NinjaTrader also makes short-lived instances of the add-on
-                if (engines == null)
+                if (closed) return false;
+                if (groups == null)     // on first use: NinjaTrader also makes short-lived instances of the add-on
+                    groups = new CopyGroups(Path.Combine(Core.Globals.UserDataDir, "TradeCopier"), GetType().Assembly.GetName().Version.ToString());
+                shown = groups;
+                if (!windows.Contains(window))
                 {
-                    log = new FileLog(Path.Combine(Core.Globals.UserDataDir, "TradeCopier", "logs"));
-                    log.Write("Trade Copier " + GetType().Assembly.GetName().Version + " started");
-                    engines = new List<CopyEngine>
-                    {
-                        new CopyEngine(new CopyGroupSettings { Name = "Test 1" }, log.Write),
-                        new CopyEngine(new CopyGroupSettings { Name = "Test 2" }, log.Write)
-                    };
+                    windows.Add(window);
+                    window.Closed += (s, e) => { lock (ownerLock) { windows.Remove(window); } };
                 }
-
-                if (window != null)
-                {
-                    window.Activate();
-                    return;
-                }
-
-                window = new EngineTestWindow(engines, log);
-                window.Closed += (s, args) => { lock (ownerLock) { window = null; } };
-                window.Show();
             }
+            window.Attach(shown);
+            return true;
         }
 
         private void Close()
         {
-            List<CopyEngine> oldEngines;
-            FileLog oldLog;
-            EngineTestWindow oldWindow;
+            CopyGroups oldGroups;
+            List<CopierWindow> oldWindows;
             lock (ownerLock)
             {
                 closed = true;
-                oldEngines = engines;
-                oldLog = log;
-                oldWindow = window;
-                engines = null;
-                log = null;
+                oldGroups = groups;
+                groups = null;
+                oldWindows = windows.ToList();
             }
 
-            if (oldEngines != null)
-                foreach (CopyEngine engine in oldEngines)
-                    engine.Dispose();
-            if (oldLog != null)
-                oldLog.Dispose();
-            if (oldWindow != null && !oldWindow.Dispatcher.HasShutdownStarted)
-                oldWindow.Dispatcher.InvokeAsync(oldWindow.CloseWithoutWarning);
+            if (oldGroups != null)
+                oldGroups.Dispose();
+            foreach (CopierWindow w in oldWindows)
+                if (!w.Dispatcher.HasShutdownStarted)
+                    w.Dispatcher.InvokeAsync(w.CloseWithoutQuestions);
         }
     }
 }

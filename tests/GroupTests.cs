@@ -26,6 +26,14 @@ namespace TradeCopier.Tests
         private static void True(bool ok, string what) { if (!ok) throw new Exception(what); }
         private static void Eq<T>(T expected, T actual, string what) { True(Equals(expected, actual), what + ": expected " + expected + ", got " + actual); }
 
+        private static string Save(CopyGroups g, CopyEngine e, CopyGroupSettings s)
+        {
+            bool applied;
+            string problem = g.Save(e, s, out applied);
+            Eq(problem == null, applied, "applied");
+            return problem;
+        }
+
         private static string Dump(CopyGroupSettings s)
         {
             return string.Join("|", typeof(CopyGroupSettings).GetFields().Where(f => !f.IsStatic && f.Name != "FollowerAccounts")
@@ -127,7 +135,7 @@ namespace TradeCopier.Tests
                     CopyEngine e;
                     Eq(null, g.Add(out e), "add");
                     b.Settings.Mode = CopyGroupMode.Order;
-                    Eq(null, g.Save(e, b.Settings), "save");
+                    Eq(null, Save(g, e, b.Settings), "save");
                     b.Engine = e;
                     g.Toggle(e, b);
                     b.Until(() => e.GetStatus().Copying, "copying");
@@ -159,7 +167,7 @@ namespace TradeCopier.Tests
                 {
                     CopyGroupSettings s = c.GetSettings();
                     spoil(s);
-                    True(g.Save(c, s) != null, "should be refused: " + Dump(s));
+                    True(Save(g, c, s) != null, "should be refused: " + Dump(s));
                     Eq(Dump(new CopyGroupSettings { Name = "Copy Group 2" }), Dump(c.GetSettings()), "settings in use");
                 }
                 Eq(file, File.ReadAllText(f.File), "file");
@@ -174,13 +182,13 @@ namespace TradeCopier.Tests
             {
                 CopyEngine e;
                 g.Add(out e);
-                g.Save(e, b.Settings);
+                Save(g, e, b.Settings);
                 b.Engine = e;
                 g.Toggle(e, b);
                 b.Until(() => e.GetStatus().Copying, "copying");
                 CopyGroupSettings s = e.GetSettings();
                 s.MaxPositionPerAccount = 99;
-                True(g.Save(e, s) != null, "save refused");
+                True(Save(g, e, s) != null, "save refused");
                 Eq(10, e.GetSettings().MaxPositionPerAccount, "setting in use");
                 True(g.Remove(e) != null, "remove refused");
                 g.Toggle(e, b);
@@ -200,7 +208,7 @@ namespace TradeCopier.Tests
             {
                 CopyEngine e;
                 g.Add(out e);
-                g.Save(e, b.Settings);
+                Save(g, e, b.Settings);
                 b.Engine = e;
                 g.Toggle(e, b);
                 b.Until(() => e.GetStatus().Copying, "copying");
@@ -222,7 +230,7 @@ namespace TradeCopier.Tests
                 b.F[1].Provider = Provider.Provider1;
                 CopyEngine e;
                 g.Add(out e);
-                g.Save(e, b.Settings);
+                Save(g, e, b.Settings);
                 b.Engine = e;
                 b.SetPosition(b.F[1], 1);
                 True(!AccountDirectory.Read().ContainsKey(b.F[1].Name), "live account listed");
@@ -243,7 +251,7 @@ namespace TradeCopier.Tests
             {
                 CopyEngine e;
                 g.Add(out e);
-                g.Save(e, b.Settings);
+                Save(g, e, b.Settings);
                 b.Engine = e;
                 g.Reset(e, b);
                 b.Settle();
