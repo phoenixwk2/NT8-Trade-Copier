@@ -95,7 +95,7 @@ Turn it on with interval 3 and settle 1.
 | A1 to A5 | Passed |
 | C1 | Passed on 0.2.3 (2026-12-28), in Order Mode |
 | C2 | Passed on 0.2.3 (2026-12-28), in Order Mode |
-| E8 | Passed on 0.2.4 (2026-12-28): Cancel, No and Yes |
+| E8 | Passed on 0.2.4 (2026-12-28): Cancel, No and Yes. Box text rechecked on the reviewed build |
 | C3 | Passed on 0.2.3 (2026-12-28). Order Mode re-linked both copies, and cancelling the Master's limit cancelled them |
 
 **0.2.1.** Installed 2026-12-28. Sim tests **open**, postponed until there is time. Repeat E1, O3, O9, O10, R1, R2, R7, R8 and A1 to A5, and run O13 and R9.
