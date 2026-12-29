@@ -459,6 +459,70 @@ namespace TradeCopier.Tests
             }
         }
 
+        // As after a restart or a mode change: a new engine, with the old one's orders still working
+        private static void NewEngineInMode(Bench b, CopyGroupMode mode)
+        {
+            b.Engine.Dispose();
+            b.Settings.Mode = mode;
+            b.Engine = b.NewEngine(b.Settings);
+        }
+
+        // Order Mode's working copy is still on each follower, and copying is about to go on in Execution Mode
+        private static Order LeaveCopiesThenSwitchToExecution(Bench b)
+        {
+            b.Enable();
+            Order o = b.Place(b.M, OrderAction.Buy, 1, OrderType.Limit, 4990);
+            NewEngineInMode(b, CopyGroupMode.Execution);
+            return o;
+        }
+
+        public static void Exec_LeftoverCopiesCancelledAtEnable()
+        {
+            using (Bench b = OrderBench(2))
+            {
+                Order o = LeaveCopiesThenSwitchToExecution(b);
+                b.Enable();
+                b.True(b.Prompts.Any(p => p.Contains("Follower Orders Still Working")), "asked about the leftovers");
+                b.Eq(0, b.F[0].LiveOrders.Count + b.F[1].LiveOrders.Count, "copies cancelled");
+                b.Eq(1, b.M.LiveOrders.Count, "the Master's order is left alone");
+                b.True(!b.OutOfSync, "in sync");
+                b.Fill(o); b.Nets("copied once", 1, 1);
+            }
+        }
+
+        public static void Exec_LeftoverCopiesLeftWorkingAreFlagged()
+        {
+            using (Bench b = OrderBench(2))
+            {
+                LeaveCopiesThenSwitchToExecution(b);
+                b.Answers["Follower Orders Still Working"] = PromptAnswer.No;
+                b.Enable();
+                b.Eq(2, b.F[0].LiveOrders.Count + b.F[1].LiveOrders.Count, "copies left working");
+                b.True(b.OutOfSync, "flagged");
+                b.True(b.Log.Contains("NOT managed"), "logged");
+
+                // What the prompt warns about: the market copy and the old limit both fill
+                b.Fill(b.M.LiveOrders.Single());
+                foreach (Account f in b.F) b.Fill(f.LiveOrders.Single());
+                b.Nets("bigger than the Master", 2, 2);
+            }
+        }
+
+        public static void Exec_LeftoverPromptCancelLeavesCopyingOff()
+        {
+            using (Bench b = OrderBench(2))
+            {
+                LeaveCopiesThenSwitchToExecution(b);
+                b.Answers["Follower Orders Still Working"] = PromptAnswer.Cancel;
+                b.Engine.ToggleCopying(b); b.Settle();
+                b.True(!b.Engine.GetStatus().Copying && !b.Engine.GetStatus().Enabling, "copying stays off");
+                b.Eq(2, b.F[0].LiveOrders.Count + b.F[1].LiveOrders.Count, "copies untouched");
+                NewEngineInMode(b, CopyGroupMode.Order);
+                b.Enable();
+                b.True(b.Log.Contains("RE-LINK: 2"), "accounts were released, so Order Mode can re-link");
+            }
+        }
+
         public static void Order_RelinkWaitsForFollowerPositionToCatchUp()
         {
             using (Bench b = OrderBench(1))

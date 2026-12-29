@@ -7,7 +7,7 @@ using NinjaTrader.Cbi;
 
 namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 {
-    // Order Mode: working orders found at enable (re-link, adopt, Orphans) and verified cancels.
+    // Working orders found at enable (Order Mode: re-link, adopt, Orphans; Execution Mode: what Order Mode left) and verified cancels.
     public sealed partial class CopyEngine
     {
         // Inside syncLock. Live = a real order on the follower; held = exit waiting for a position.
@@ -291,6 +291,16 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return result;
         }
 
+        private void FlagUnmanagedOrders(List<LeftoverOrder> orders, string what)
+        {
+            if (orders.Count == 0) return;
+
+            outOfSync = true;
+            Log("WARNING: " + orders.Count + " " + what);
+            foreach (LeftoverOrder lo in orders)
+                Log("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
+        }
+
         // Worker thread, right after copying is enabled (inside RunEnable). Orphans left working, re-links, adoptions.
         private void ApplyAdoptionPlan(AdoptionPlan ap, MasterSnapshot snap)
         {
@@ -300,13 +310,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (ap.Appeared > 0)
                 Log("NOTE: " + ap.Appeared + " master order(s) placed while copying was being turned on - mirroring them");
 
-            if (ap.Orphans.Count > 0)
-            {
-                outOfSync = true;
-                Log("WARNING: " + ap.Orphans.Count + " tagged follower order(s) match no working master order and are NOT managed:");
-                foreach (LeftoverOrder lo in ap.Orphans)
-                    Log("  " + lo.Account.Name + ": " + DescribeOrder(lo.Order));
-            }
+            FlagUnmanagedOrders(ap.Orphans, "tagged follower order(s) match no working master order and are NOT managed:");
 
             if (ap.RelinkedMasters > 0)
                 Log("RE-LINK: " + ap.RelinkedOrders + " follower order(s) re-linked to " + ap.RelinkedMasters + " working master order(s)");
@@ -416,7 +420,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (live > 0)
                 Log("WARNING: copier stopped. " + live + " follower working order(s) on " + accts.Count
                     + " account(s) remain ACTIVE and are UNMANAGED - check the Orders tab and cancel them if not wanted. "
-                    + "Enabling copying again offers to re-link them.");
+                    + "Turning copying on in Order Mode offers to re-link them.");
             if (held > 0)
                 Log("NOTE: " + held + " held exit order(s) were discarded.");
         }
