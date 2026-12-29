@@ -12,7 +12,7 @@ namespace TradeCopier.Tests
 {
     internal static class Program
     {
-        private static readonly Type[] TestClasses = { typeof(EngineTests), typeof(GroupTests), typeof(LogTests), typeof(ViewTests) };
+        private static readonly Type[] TestClasses = { typeof(EngineTests), typeof(GroupTests), typeof(LogTests), typeof(DashboardTests), typeof(ViewTests) };
 
         // Every public static method of the test classes is a test. An argument runs only the tests whose name contains it,
         // or with a minus in front, only the others.

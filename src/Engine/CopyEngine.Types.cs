@@ -18,6 +18,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public double TickSize;
             public double MasterPrice;      // master fill price that triggered this order (COPY orders only)
             public bool HasMasterPrice;
+            public long MasterReceived;     // Stopwatch time the add-on received that fill, 0 if there is none
         }
 
         private class SlipStat
@@ -39,6 +40,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public int ToPos;
             public double MasterPrice;
             public bool HasMasterPrice;
+            public long MasterReceived;
         }
 
         private class FollowerState
@@ -64,6 +66,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public MarketPosition Side;
             public int Quantity;
             public double Price;
+            public long Received;       // Stopwatch time
         }
 
         private class SyncItem

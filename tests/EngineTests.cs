@@ -23,7 +23,7 @@ namespace TradeCopier.Tests
                 b.Place(b.M, OrderAction.Sell, 4); b.Nets("reversal", -3, -3);
                 b.Place(b.M, OrderAction.BuyToCover, 3); b.Nets("flat", 0, 0);
                 b.Eq(5, b.F[0].Submits, "one order per move, reversal included");
-                b.Eq(10, b.Engine.GetStatus().OrdersFilled, "filled count");
+                b.Eq(10, b.Figures.Read().Filled, "filled count");
                 b.True(b.F[0].AllOrders.All(o => o.Name == "TCA_COPY"), "order tag");
                 b.True(!b.OutOfSync, "in sync");
             }
@@ -129,7 +129,7 @@ namespace TradeCopier.Tests
                 b.Enable();
                 b.F[0].RejectNext = 1;
                 b.Place(b.M, OrderAction.Buy, 1); b.Nets("one rejected", 0, 1);
-                b.True(b.OutOfSync, "flagged"); b.Eq(1, b.Engine.GetStatus().OrdersFailed, "failed count");
+                b.True(b.OutOfSync, "flagged"); b.Eq(1, b.Figures.Read().Failed, "failed count");
                 b.Place(b.M, OrderAction.Buy, 1); b.Nets("caught up", 2, 2);
                 b.True(b.OutOfSync, "a failure flag stays until RESET");
                 b.Reset(); b.True(!b.OutOfSync, "RESET clears it");
@@ -158,7 +158,7 @@ namespace TradeCopier.Tests
                 b.Disable();
                 b.EnableRefused("still working");
                 b.Fill(b.F[0].LiveOrders.Single());
-                b.Eq(1, b.Engine.GetStatus().OrdersFilled, "fill counted after disable");
+                b.Eq(1, b.Figures.Read().Filled, "fill counted after disable");
                 b.Enable(); b.True(!b.OutOfSync, "in sync");
             }
         }

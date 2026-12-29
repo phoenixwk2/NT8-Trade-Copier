@@ -23,6 +23,7 @@ namespace TradeCopier.Tests
         public readonly List<Account> F = new List<Account>();
         public readonly CopyGroupSettings Settings = new CopyGroupSettings();
         public CopyEngine Engine;
+        public readonly CopyFigures Figures = new CopyFigures();
 
         // Prompts: answers by caption fragment, default Yes
         public readonly Dictionary<string, PromptAnswer> Answers = new Dictionary<string, PromptAnswer>();
@@ -55,7 +56,7 @@ namespace TradeCopier.Tests
 
         public CopyEngine NewEngine(CopyGroupSettings s)
         {
-            CopyEngine e = new CopyEngine(s, this);
+            CopyEngine e = new CopyEngine(s, this, Figures);
             LockRule.Locks[Private(e, "syncLock")] = true;
             engines.Add(e);
             return e;

@@ -16,6 +16,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private readonly Dictionary<CopyEngine, DateTime> resetTimes = new Dictionary<CopyEngine, DateTime>();
         private readonly SettingsFile file;
         private readonly FileLog log;
+        private readonly CopyFigures figures = new CopyFigures();
         private bool disposed;
         private bool logDaysUnsaved;    // in use, but not in the file
 
@@ -27,6 +28,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         public FileLog Log { get { return log; } }
 
+        /// <summary>What all groups did this trading day, removed ones included.</summary>
+        public CopyFigures Figures { get { return figures; } }
+
         public CopyGroups(string folder, string version)
         {
             file = new SettingsFile(Path.Combine(folder, "settings.xml"));
@@ -36,7 +40,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             log = new FileLog(Path.Combine(folder, "logs"), file.KeepLogDays);
             log.Write(LogKind.Info, "Trade Copier " + version + " started, log files are kept for " + file.KeepLogDays + " day(s)");
             foreach (CopyGroupSettings s in saved)
-                engines.Add(new CopyEngine(s, log));
+                engines.Add(new CopyEngine(s, log, figures));
             LoadProblem = problem;
             if (problem != null) LogWarning(problem);
             else log.Write(LogKind.Info, engines.Count + " Copy Group(s) loaded");
@@ -57,7 +61,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 HashSet<string> names = new HashSet<string>(engines.Select(e => e.GetSettings().Name), StringComparer.OrdinalIgnoreCase);
                 int n = 1;
                 while (names.Contains("Copy Group " + n)) n++;
-                added = new CopyEngine(new CopyGroupSettings { Name = "Copy Group " + n }, log);
+                added = new CopyEngine(new CopyGroupSettings { Name = "Copy Group " + n }, log, figures);
                 engines.Add(added);
                 problem = WriteFile();
             }

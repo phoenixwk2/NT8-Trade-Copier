@@ -71,6 +71,20 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return c;
         }
 
+        /// <summary>The Follower Target for a Master's signed net position: at least 1 contract while it has one (intentional).</summary>
+        public int FollowerTarget(int masterSigned)
+        {
+            if (masterSigned == 0) return 0;
+
+            int abs = Math.Abs(masterSigned);
+            int q = UseQuantityMultiplier
+                ? (int)Math.Round(abs * QuantityMultiplier, MidpointRounding.AwayFromZero)
+                : abs;
+
+            q = Math.Max(1, Math.Min(q, MaxPositionPerAccount));
+            return Math.Sign(masterSigned) * q;
+        }
+
         /// <summary>One line for the log.</summary>
         public string Describe()
         {

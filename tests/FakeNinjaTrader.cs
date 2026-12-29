@@ -19,7 +19,10 @@ namespace NinjaTrader.Core
     public static class Globals
     {
         public static readonly DateTime MaxDate = new DateTime(2099, 12, 1);
+        public static readonly GeneralOptions GeneralOptions = new GeneralOptions();
     }
+
+    public class GeneralOptions { public TimeZoneInfo TimeZoneInfo = TimeZoneInfo.FindSystemTimeZoneById("Tokyo Standard Time"); }
 }
 
 namespace NinjaTrader.NinjaScript
@@ -59,6 +62,9 @@ namespace NinjaTrader.Cbi
     public enum TimeInForce { Day, Gtc, Ioc, Opg, Gtd }
     public enum Provider { Simulator, Provider1 }
     public enum ErrorCode { NoError, OrderRejected }
+    public enum Currency { UsDollar, Euro }
+    public enum AccountItem { CashValue, RealizedProfitLoss, UnrealizedProfitLoss }
+    public class AccountItemEventArgs : EventArgs { public double Value; }
     public enum LogLevel { Alert, Information, Warning, Error }
     public class CustomOrder { }
 
@@ -76,7 +82,7 @@ namespace NinjaTrader.Cbi
         }
     }
 
-    public class MasterInstrument { public double TickSize = 0.25; }
+    public class MasterInstrument { public double TickSize = 0.25, PointValue = 50; }
 
     public class Instrument
     {
@@ -122,7 +128,9 @@ namespace NinjaTrader.Cbi
         public string ExecutionId;
         public MarketPosition MarketPosition;
         public int Quantity;
-        public double Price;
+        public double Price, Commission, Fee;
+        public bool IsSod;
+        public DateTime Time;       // in the time zone of GeneralOptions
     }
 
     public class Order
@@ -166,7 +174,17 @@ namespace NinjaTrader.Cbi
         public event EventHandler<ExecutionEventArgs> ExecutionUpdate;
         public event EventHandler<PositionEventArgs> PositionUpdate;
 
+        public Currency Denomination;
+        public readonly ConcurrentDictionary<AccountItem, double> Money = new ConcurrentDictionary<AccountItem, double>();
+        public AccountItemEventArgs GetAccountItem(AccountItem item, Currency currency)
+        {
+            LockRule.Check("GetAccountItem");
+            double value;
+            return currency == Denomination && Money.TryGetValue(item, out value) ? new AccountItemEventArgs { Value = value } : null;
+        }
+
         // Test controls
+        public double CommissionEach;           // per contract
         public int RejectNext;                  // reject this many submits
         public volatile bool HoldMarketOrders;  // market orders stay Working
         public volatile bool IgnoreCancels;
@@ -311,7 +329,8 @@ namespace NinjaTrader.Cbi
             o.Filled += qty;
             bool done = o.Filled >= o.Quantity;
             Execution x = new Execution { Order = o, Account = a, Instrument = o.Instrument, ExecutionId = Guid.NewGuid().ToString("N"),
-                MarketPosition = o.Dir > 0 ? MarketPosition.Long : MarketPosition.Short, Quantity = qty, Price = price };
+                MarketPosition = o.Dir > 0 ? MarketPosition.Long : MarketPosition.Short, Quantity = qty, Price = price,
+                Commission = qty * a.CommissionEach, Time = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, NinjaTrader.Core.Globals.GeneralOptions.TimeZoneInfo) };
             if (done) End(o, OrderState.Filled); else a.Raise(o, OrderState.PartFilled);
             if (a.FillLagMs > 0) Thread.Sleep(a.FillLagMs);
             lock (a.Executions) a.Executions.Add(x);

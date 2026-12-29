@@ -132,8 +132,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     {
                         string nm = o.Name;
                         if (nm == null || !nm.StartsWith(V5OrderNamePrefix, StringComparison.Ordinal)) continue;
-                        OrderState s = o.OrderState;
-                        if (!IsTerminal(s) && s != OrderState.Initialized) return acc.Name;
+                        if (IsLive(o.OrderState)) return acc.Name;
                     }
                 }
             }

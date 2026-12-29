@@ -22,6 +22,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             Interlocked.Exchange(ref lastMasterFillTicks, DateTime.UtcNow.Ticks);
 
             FillJob job = new FillJob();
+            job.Received = Stopwatch.GetTimestamp();
             job.ExecutionId = ex.ExecutionId;
             job.Instrument = ex.Instrument;
             job.Side = ex.MarketPosition;
@@ -75,7 +76,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     Log("Master fill " + instKey + " " + (signedFill > 0 ? "+" : "") + signedFill
                         + " -> master " + FormatPos(newNet) + ", follower target " + FormatPos(target));
 
-                    moves = PlanMoves(job.Instrument, target, states, "COPY", job.Price, true);
+                    moves = PlanMoves(job.Instrument, target, states, "COPY", job);
                 }
 
                 CleanupOldExecutions();
@@ -137,7 +138,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         }
 
         // Inside syncLock. Pure bookkeeping: records intent in `commanded` and returns orders to send.
-        private List<PendingMove> PlanMoves(Instrument inst, int target, Dictionary<Account, FollowerState> states, string reason, double masterPrice, bool hasMasterPrice)
+        // masterFill: the fill being copied, or null
+        private List<PendingMove> PlanMoves(Instrument inst, int target, Dictionary<Account, FollowerState> states, string reason, FillJob masterFill)
         {
             List<PendingMove> moves = new List<PendingMove>();
 
@@ -164,7 +166,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (blocked != null)
                 {
                     LogWarning(blocked);
-                    Interlocked.Increment(ref ordersFailed);
+                    figures.AddFailed();
                     outOfSync = true;
                     continue;
                 }
@@ -178,8 +180,12 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 m.Reason = reason;
                 m.FromPos = current;
                 m.ToPos = target;
-                m.MasterPrice = masterPrice;
-                m.HasMasterPrice = hasMasterPrice;
+                if (masterFill != null)
+                {
+                    m.MasterPrice = masterFill.Price;
+                    m.HasMasterPrice = true;
+                    m.MasterReceived = masterFill.Received;
+                }
                 // One order per move; reversals go through zero in a single order
                 if (delta > 0)
                     m.Action = current < 0 ? OrderAction.BuyToCover : OrderAction.Buy;
@@ -245,6 +251,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     t.TickSize = m.Instrument.MasterInstrument.TickSize;
                     t.MasterPrice = m.MasterPrice;
                     t.HasMasterPrice = m.HasMasterPrice;
+                    t.MasterReceived = m.MasterReceived;
                     trackedOrders[order] = t;
                 }
 
@@ -252,7 +259,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 try
                 {
                     m.Account.Submit(new Order[] { order });
-                    Interlocked.Increment(ref ordersSent);
+                    figures.AddSent();
                     Log("  " + m.Account.Name + ": " + m.Action + " " + m.Quantity + " " + m.Instrument.FullName
                         + " (" + FormatPos(m.FromPos) + " -> " + FormatPos(m.ToPos) + ") [" + m.Reason + "]");
                     if (log.DebugOn) LogDebug(m.Account.Name + ": Submit returned after " + MsSince(started));
@@ -282,7 +289,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (commanded.TryGetValue(m.Key, out cur))
                     commanded[m.Key] = cur - m.Direction * m.Quantity;
             }
-            Interlocked.Increment(ref ordersFailed);
+            figures.AddFailed();
             outOfSync = true;
             LogError("ERROR " + m.Account.Name + ": " + why + " - order NOT sent; will retry on next master fill or RESET");
         }
@@ -290,6 +297,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         // Runs on NinjaTrader's thread. Reads the order first, then brief bookkeeping under syncLock.
         private void OnFollowerOrderUpdate(object sender, OrderEventArgs e)
         {
+            long received = Stopwatch.GetTimestamp();
             Order o = e.Order;
             if (o == null) return;
 
@@ -324,6 +332,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 MirrorTwin tw;
                 if (trackedOrders.TryGetValue(o, out t))
                 {
+                    if (state == OrderState.Filled && t.MasterReceived != 0)
+                        figures.AddDelay((received - t.MasterReceived) * 1000.0 / Stopwatch.Frequency);
                     HandleTerminalOrder(o, t, state, quantity, filled, avgFill, detail);
                     handled = true;
                 }
@@ -381,6 +391,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
             st.Count++;
             st.SumTicks += ticks;
+            figures.AddSlippage(ticks);
 
             string verdict = ticks > 0 ? "worse" : (ticks < 0 ? "better" : "same");
             Log("SLIP " + t.AccountName + " " + t.InstrumentName + " " + side + " " + qty
@@ -403,7 +414,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             if (state == OrderState.Filled)
             {
-                Interlocked.Increment(ref ordersFilled);
+                figures.AddFilled();
                 LogSlippage(t, quantity, avgFill);
                 return;
             }
@@ -414,7 +425,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (unfilled > 0 && commanded.TryGetValue(t.Key, out cur))
                 commanded[t.Key] = cur - t.Direction * unfilled;
 
-            Interlocked.Increment(ref ordersFailed);
+            figures.AddFailed();
             outOfSync = true;
             LogError("ORDER " + state + " on " + t.AccountName + " (" + unfilled + " unfilled, " + detail
                 + "). Will retry on next master fill; RESET to force now. See Log tab for broker message.");
@@ -423,6 +434,12 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private static bool IsTerminal(OrderState s)
         {
             return s == OrderState.Filled || s == OrderState.Cancelled || s == OrderState.Rejected;
+        }
+
+        /// <summary>True for an order that is with the broker, or on its way there or back.</summary>
+        internal static bool IsLive(OrderState s)
+        {
+            return !IsTerminal(s) && s != OrderState.Initialized;
         }
 
         // Returns true if any copier order is still working. Reconciles terminal orders whose events were missed.
