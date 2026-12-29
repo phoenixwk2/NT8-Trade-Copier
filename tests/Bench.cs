@@ -13,7 +13,7 @@ namespace TradeCopier.Tests
     internal sealed class Bench : IDisposable, ICopyPrompts, ICopyLog
     {
         private static int next;
-        private readonly string id = "T" + Interlocked.Increment(ref next) + "-";
+        private readonly string id;
         private readonly List<CopyEngine> engines = new List<CopyEngine>();
 
         public readonly FakeMarket Market = new FakeMarket();
@@ -36,12 +36,14 @@ namespace TradeCopier.Tests
         private readonly List<string> debugLog = new List<string>();
         private readonly List<string> alerts = new List<string>();      // warnings and errors
 
-        public Bench(int followers = 2)
+        /// <param name="demo">Names fit for the documentation's screenshots. They are not unique, so for one bench at a time.</param>
+        public Bench(int followers = 2, bool demo = false)
         {
-            Es = new Instrument { FullName = id + "ES" };
-            Nq = new Instrument { FullName = id + "NQ" };
-            M = AddAccount("M");
-            for (int i = 1; i <= followers; i++) F.Add(AddAccount("F" + i));
+            id = demo ? string.Empty : "T" + Interlocked.Increment(ref next) + "-";
+            Es = new Instrument { FullName = id + (demo ? "ES 03-27" : "ES") };
+            Nq = new Instrument { FullName = id + (demo ? "NQ 03-27" : "NQ") };
+            M = AddAccount(demo ? "Sim101" : "M");
+            for (int i = 1; i <= followers; i++) F.Add(AddAccount(demo ? "Sim" + (101 + i) : "F" + i));
             Settings.Name = id + "group";
             Settings.MasterAccount = M.Name;
             Settings.FollowerAccounts = F.Select(f => f.Name).ToList();

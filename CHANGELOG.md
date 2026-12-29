@@ -8,7 +8,7 @@ that change undone.
 - To undo one, run `git revert` on its commits, newest first, then run all tests. Its own tests will fail, which is
   expected: revert or remove them too, and record the rollback here.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
-- The commits named here are on `feat/engine`, unless the entry names another branch.
+- The commits named here are all in `main`. A branch named in an entry is where they were made.
 
 ## 1.0.0 - 2026-12-29 - acceptance checklist passed (Sim check: N1 and N2, passed 2026-12-29)
 

@@ -6,7 +6,7 @@ using NinjaTrader.Cbi;
 namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 {
     // Order Mode: a Master exit that fills before a follower's entry does. The follower had nothing to close then, so it is
-    // closed at market once its late entry fills. V5 dropped the exit and left the follower in the position.
+    // closed at market once its late entry fills.
     public sealed partial class CopyEngine
     {
         // What one follower still has to close on one side of one instrument

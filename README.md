@@ -1,90 +1,115 @@
-# Trade Copier
+<p align="center">
+  <img src="docs/images/banner.svg" alt="Trade Copier for NinjaTrader 8: one account trades, the rest follow" width="100%">
+</p>
 
-A NinjaTrader 8 add-on that copies trading from one account to others. See the [specification](docs/spec.md) and the
-[glossary](GLOSSARY.md). The [change log](CHANGELOG.md) lists every change and how to undo it.
+<p align="center">
+  <img alt="Version 1.0.0" src="https://img.shields.io/badge/version-1.0.0-3b9dff">
+  <img alt="NinjaTrader 8" src="https://img.shields.io/badge/NinjaTrader-8-45d15a">
+  <img alt=".NET Framework 4.8" src="https://img.shields.io/badge/.NET%20Framework-4.8-512bd4">
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
+</p>
 
-**Status:** version 1.0.0. The acceptance checklist passed on Sim with 0.5.0. Control Center > New > Trade Copier opens it. Add a Copy Group,
-choose its Master and Followers, press Save, then turn it ON. **It sends orders.** Since 1.0.0 every account
-NinjaTrader knows can be used, live ones included, so check the account names first.
+<p align="center">
+  <a href="#quick-start">Quick start</a> ·
+  <a href="docs/guide.md">User guide</a> ·
+  <a href="#before-you-trade">Safety</a> ·
+  <a href="docs/development.md">Development</a> ·
+  <a href="CHANGELOG.md">Change log</a>
+</p>
 
-The window opens on the Dashboard: the day's P&L, orders, slippage and copy delay, and each account's position and trading
-performance. The day starts at 6:00 PM New York time. Ideas for later are in the [roadmap](ROADMAP.md).
+Trade Copier copies the trading on one NinjaTrader 8 account, the **Master**, to any number of **Follower** accounts. It
+runs inside NinjaTrader as an add-on, so it needs no chart and keeps copying when its window is closed.
 
-Copy Groups are saved in `Documents\NinjaTrader 8\TradeCopier\settings.xml`. Copying is always off after a restart.
+![The Dashboard with two Copy Groups copying and every Follower in sync](docs/images/dashboard.png)
 
-Logs are in `Documents\NinjaTrader 8\TradeCopier\logs`. The window's Logging tab sets how long they are kept and has a debug
-switch, which adds detail and shows the log live. Logs contain account names, so do not share or commit them.
+<sub>All pictures show the real window drawn with demo data against a simulated NinjaTrader. NinjaTrader's own title bar
+is not included.</sub>
 
-> **Never run the Simple Trade Copier V5 indicator and this add-on on the same accounts.** Every trade would be copied
-> twice. The add-on refuses to start while V5 has working orders on a group's accounts, but it cannot see a V5 that is
-> loaded and idle, and V5 does not check for the add-on at all.
+## Features
 
+- **Two ways of copying.** Execution Mode sends market orders after each Master fill. Order Mode reproduces each Master
+  order, including limits, stops, brackets and their changes.
+- **Several Copy Groups** at once, each with its own Master, Followers, settings and ON/OFF switch.
+- **Sizing and limits.** A quantity multiplier and a maximum position per account.
+- **Staying in line.** An Out of Sync flag, a RESET that shows what it will do before it does it, and an optional
+  Auto-Correct.
+- **A Dashboard** of the day: P&L, orders, slippage, copy delay, positions and trading performance for each account.
+- **Logs** of every order, fill, warning and answer, with a debug switch and a live view.
+
+## Before you trade
+
+> [!CAUTION]
+> **Trade Copier sends live orders.** Every account NinjaTrader knows can be chosen, real-money, funded and evaluation
+> accounts included, and nothing asks twice about a live one. Check the account names before you turn a group on, and try
+> your setup on Sim accounts first.
+
+> [!WARNING]
+> **Never run another trade copier on the same accounts.** Every trade would be copied twice, and Trade Copier cannot
+> see another copier that is loaded and idle.
+
+> [!WARNING]
 > **In Order Mode, place a target or stop only once the Master is in the position, or use an ATM.** An exit placed while
-> the Master is flat is copied as an entry. A Follower that misses the real entry can then end up the wrong way round.
+> the Master is flat is copied as an entry.
 
-## Build
+## Quick start
 
-Create `src/TradeCopier.local.props`, which git ignores, with the folder NinjaTrader is installed in:
+There is no ready-made download. Build the DLL on the PC that runs NinjaTrader.
 
-```xml
-<Project>
-  <PropertyGroup>
-    <NinjaTraderFolder>C:\Program Files\NinjaTrader 8</NinjaTraderFolder>
-  </PropertyGroup>
-</Project>
-```
+1. Create `src/TradeCopier.local.props` with your NinjaTrader folder
+   ([details](docs/development.md#build)):
 
-The .NET Framework 4.8 targeting pack is needed too. On a PC without it, these extra properties in the same file compile
-against the copy of the framework in Windows:
+   ```xml
+   <Project>
+     <PropertyGroup>
+       <NinjaTraderFolder>C:\Program Files\NinjaTrader 8</NinjaTraderFolder>
+     </PropertyGroup>
+   </Project>
+   ```
 
-```xml
-<AutomaticallyUseReferenceAssemblyPackages>false</AutomaticallyUseReferenceAssemblyPackages>
-<FrameworkPathOverride>$(WINDIR)\Microsoft.NET\Framework64\v4.0.30319</FrameworkPathOverride>
-<AssemblySearchPaths>{HintPathFromItem};$(FrameworkPathOverride);$(FrameworkPathOverride)\WPF</AssemblySearchPaths>
-```
+2. Build it:
 
-Then build in Visual Studio, or run:
+   ```powershell
+   dotnet build src/TradeCopier.csproj -c Release
+   ```
 
-```powershell
-dotnet build src/TradeCopier.csproj -c Release
-```
+3. Close NinjaTrader and copy `src/bin/Release/TradeCopier.dll` into `Documents\NinjaTrader 8\bin\Custom`.
+4. Start NinjaTrader, authorize the add-on if asked, and open **Control Center > New > Trade Copier**.
+5. Add a Copy Group, choose its Master and Followers, press **Save**, then turn it **ON**.
 
-The result is `src/bin/Release/TradeCopier.dll`.
+The [user guide](docs/guide.md) covers each step and every setting.
 
-So far it has only been built with `dotnet build` (SDK 10.0.405) and the extra properties, not in Visual Studio.
+## A look around
 
-## Test
-
-The automated tests run the real engine against a simulated NinjaTrader, so they need neither NinjaTrader nor an
-account. Every test must pass before a merge.
-
-```powershell
-dotnet run --project tests/TradeCopier.Tests.csproj -c Release
-```
-
-They include the window, except NinjaTrader's own frame around it. To see it without NinjaTrader, this draws its main
-states to PNG files:
-
-```powershell
-dotnet run --project tests/TradeCopier.Tests.csproj -c Release -- render C:\Temp\copier
-```
-
-They cannot prove how NinjaTrader itself behaves. For that, follow the [Sim test checklist](docs/test-checklist.md).
-
-## Install or update
-
-1. Close NinjaTrader.
-2. Copy `TradeCopier.dll` into `Documents\NinjaTrader 8\bin\Custom`.
-3. Start NinjaTrader. If it asks whether to authorize the add-on, answer yes. Expect this after updates too.
-
-The Log tab then shows `Vendor assembly 'TradeCopier' version='...' loaded.`
-
-## Load test answers
-
-Checked on NinjaTrader 8.1.9.1, 2026-12-27.
-
-| Question | Answer |
+| Set up a group | See what RESET will do |
 |---|---|
-| Does NinjaTrader find the DLL in `bin\Custom`, or must it be imported? | It finds it at startup. No import and no change to the NinjaScript references is needed. The menu item then appears under Control Center > New. NinjaTrader asks to authorize a new add-on and saves the answer in `Config.xml` under the class name, `TradeCopierAddOn`, with the DLL's modified time. |
-| Which NinjaTrader DLLs must it reference? | `NinjaTrader.Core.dll` (`AddOnBase`) and `NinjaTrader.Gui.dll` (`ControlCenter`, `NTMenuItem`). The build fails without either, and no others are needed for this step. WPF also needs `PresentationCore`, `PresentationFramework` and `WindowsBase` from the .NET Framework, and `System.Xaml` once the add-on has a window of its own. |
-| What does updating the DLL require? | NinjaTrader must be closed. While it runs it locks the file, and copying over it fails with "Device or resource busy". Copying the new DLL over the old one and restarting is enough: 0.1.1 replaced 0.1.0 this way. NinjaTrader asked for authorization again after the update, and the saved time changed to the new DLL's. |
+| ![The Copy Groups tab with a group's accounts and settings](docs/images/copy-groups.png) | ![The RESET question listing the order it will send](docs/images/reset.png) |
+| **Spot a Follower that fell behind** | **Review the day's trading** |
+| ![The Dashboard with one Follower flagged Out of Sync](docs/images/out-of-sync.png) | ![Trading performance for each account](docs/images/performance.png) |
+
+## Documentation
+
+| Document | What it covers |
+|---|---|
+| [User guide](docs/guide.md) | Installing, setting up, both modes, every setting, RESET, Auto-Correct, troubleshooting |
+| [Development](docs/development.md) | Building, testing, screenshots, how NinjaTrader loads the add-on |
+| [Specification](docs/spec.md) | What version 1 does |
+| [Glossary](GLOSSARY.md) | The words used in the window and the code |
+| [Sim test checklist](docs/test-checklist.md) | Manual tests in NinjaTrader and their recorded results |
+| [Change log](CHANGELOG.md) | Every change in behavior and how to undo it |
+| [Roadmap](ROADMAP.md) | Ideas for later |
+
+## Status
+
+Version 1.0.0. The automated tests run the real engine against a simulated NinjaTrader, and the acceptance checklist
+passed on Sim accounts in NinjaTrader 8.1.9.1. No trade on a live account is recorded yet, and part-filled orders that are
+then changed have only been tested in the simulation ([what to watch](docs/test-checklist.md#watched-in-live-use)).
+
+## Disclaimer
+
+Trading futures and other leveraged products can lose more than you put in. This software is provided as is, without
+warranty of any kind. You are responsible for every order it sends, and for whether your broker or evaluation firm allows
+trade copying. It is not affiliated with or endorsed by NinjaTrader.
+
+## License
+
+[MIT](LICENSE)
