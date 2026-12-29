@@ -3,15 +3,15 @@
 Detailed steps for the [acceptance checklist](spec.md#acceptance-checklist). This version covers the engine,
 the window, logging and the Dashboard, build steps 2 to 5.
 
-**Sim accounts only.** V5 must be off on every account used here. The automated tests in `tests/` cover the same cases
+**Use Sim accounts for these steps.** V5 must be off on every account used here. The automated tests in `tests/` cover the same cases
 against a simulated NinjaTrader. These steps check what a simulation cannot: how NinjaTrader itself behaves.
 
 ## Setup
 
 1. In NinjaTrader, have three simulation accounts: one Master (M) and two Followers (F1, F2). Add more under Control
    Center > Accounts if needed. All start flat with no working orders.
-2. Open Control Center > New > Trade Copier. **Check that only simulation accounts are listed.** Stop if any other
-   account appears.
+2. Open Control Center > New > Trade Copier. Since 1.0.0 live accounts are listed too: **choose only
+   Sim accounts for these steps.**
 3. Add a group, name it Test 1, choose M as Master, and F1 and F2 as Followers, and press Save. Add Test 2 for the steps
    that name it. Use a liquid instrument, quantity 1 or 2.
 4. Trade M from a SuperDOM or Chart Trader. Watch the Positions and Orders tabs and the log file.

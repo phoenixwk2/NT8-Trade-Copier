@@ -10,6 +10,19 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
+## 1.0.0 - 2026-12-29 - acceptance checklist passed (Sim check: open)
+
+Branch `feat/allow-live-accounts`. How orders are copied is unchanged.
+
+**C24 - Every account can be used, live ones included**
+- Was: only simulation accounts were listed, and turning on or RESET was refused if the settings file named another (C16).
+- Now: every account NinjaTrader knows is listed and can be Master or Follower. Decided by the user after the acceptance
+  checklist passed on 0.5.0. There is no extra question or limit for a live account.
+- Code: `src/Groups/AccountDirectory.cs`, `src/Groups/CopyGroups.cs`, and the "Simulation accounts only" line is gone from
+  `src/Window/CopierView.cs`. Tests: `Groups_AnyAccountTypeCanBeUsed` replaces `Groups_LiveAccountIsRefusedUntilAllowed`.
+- Watch: evaluation and funded accounts are not simulation accounts to NinjaTrader, and the window does not tell them from
+  real-money accounts. Check the account names before turning a group on. To go back, install 0.5.0.
+
 ## 0.5.0 - 2026-12-29 - build step 5, the Dashboard (Sim check: D1 to D8, passed 2026-12-29)
 
 Branch `feat/dashboard`. Which orders are sent, and when, is unchanged.
@@ -109,8 +122,7 @@ Branch `feat/logging`. How orders are copied is unchanged.
 
 **C16 - Accounts that are not simulation accounts are refused**. Commits `facee8e` and `6cfc8d7`
 - Was: the test window did not list them, and nothing else checked.
-- Now: turning a group on, or RESET, is also refused if the settings file names one. `AccountDirectory.SimulationOnly`
-  lifts this once the acceptance checklist has passed.
+- Now: turning a group on, or RESET, is also refused if the settings file names one. Lifted by C24.
 - Tests: `Groups_LiveAccountIsRefusedUntilAllowed`.
 
 ## 0.2.4 - 2026-12-28 - found in Sim test C3 (Sim check: E8 passed)

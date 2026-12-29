@@ -102,7 +102,6 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             body.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
-            body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             Theme.Place(body, strip, 0, 0);
             loadProblem.TextWrapping = TextWrapping.Wrap;
@@ -131,9 +130,6 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             tabBodies.Children.Add(logging);
             Theme.Place(body, Theme.Box(tabBodies), 3, 0);
 
-            TextBlock foot = Theme.Label(AccountDirectory.SimulationOnly ? "Simulation accounts only" : string.Empty, Theme.Dim);
-            foot.Margin = new Thickness(0, 8, 0, 0);
-            Theme.Place(body, foot, 4, 0);
             Children.Add(body);
         }
 

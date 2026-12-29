@@ -15,10 +15,10 @@ NinjaTrader that must be checked on the Windows PC before code relies on them.
   [change log](../CHANGELOG.md).
 - Keep V5's threading rules: one worker thread per Copy Group, no NinjaTrader calls while the bookkeeping lock is held,
   and NinjaTrader event handlers that only capture data and hand it off.
-- This software sends live orders. Test on Sim accounts only until the whole checklist passes; until then the add-on
-  itself refuses other accounts. Three things are the exception, because Sim cannot produce them, and are watched in live
+- This software sends live orders. Until the whole checklist passed, it was tested on Sim accounts only and the
+  add-on itself refused other accounts. Three things are the exception, because Sim cannot produce them, and are watched in live
   use: O11 and O12, which need part fills, and a Follower that disconnects on its own.
-- Once the checklist passes, that refusal is removed as its own numbered change. No staged start in live use is planned
+- The checklist passed on 2026-12-29 and the refusal was removed in 1.0.0 (C24). No staged start in live use is planned
   (decided by the user, 2026-12-29).
 
 ## Deliverable
@@ -218,8 +218,8 @@ All coding, building and testing happens on the Windows PC.
 ## Acceptance checklist
 
 Run on Sim accounts, comparing with V5's expected behavior. Write the detailed steps in `docs/test-checklist.md`. What
-earlier rounds passed is accepted, and only the gaps are tested on 0.5.0 (decided by the user, 2026-12-29). They passed the same day. The test checklist says what rests on automated
-tests alone.
+earlier rounds passed is accepted, and only the gaps are tested on 0.5.0 (decided by the user, 2026-12-29). They passed the same day. The
+test checklist says what rests on automated tests alone.
 
 - [x] Execution Mode: entry, add, partial fill, partial exit, reversal, flat
 - [x] Order Mode: market, limit, stop market, stop limit and MIT orders; modify; cancel
