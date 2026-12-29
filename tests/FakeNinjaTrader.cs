@@ -31,6 +31,7 @@ namespace NinjaTrader.Cbi
     public enum MarketPosition { Long, Short, Flat }
     public enum OrderEntry { Automated, Manual }
     public enum TimeInForce { Day, Gtc, Ioc, Opg, Gtd }
+    public enum Provider { Simulator, Provider1 }
     public enum ErrorCode { NoError, OrderRejected }
     public class CustomOrder { }
 
@@ -127,6 +128,7 @@ namespace NinjaTrader.Cbi
         public static readonly Collection<Account> All = new Collection<Account>();
 
         public string Name;
+        public Provider Provider = Provider.Simulator;
         public Connection Connection;
         public FakeMarket Market;
         public readonly Collection<Order> Orders = new Collection<Order>();

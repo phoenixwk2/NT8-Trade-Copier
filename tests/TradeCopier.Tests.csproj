@@ -14,6 +14,7 @@
   <ItemGroup>
     <Compile Include="..\src\Engine\*.cs" LinkBase="Engine" />
     <Compile Include="..\src\FileLog.cs" Link="FileLog.cs" />
+    <Compile Include="..\src\Groups\*.cs" LinkBase="Groups" />
   </ItemGroup>
 
 </Project>

@@ -12,12 +12,14 @@ namespace TradeCopier.Tests
 {
     internal static class Program
     {
-        // Every public static method of EngineTests is a test. An argument runs only the tests whose name contains it.
+        private static readonly Type[] TestClasses = { typeof(EngineTests), typeof(GroupTests) };
+
+        // Every public static method of the test classes is a test. An argument runs only the tests whose name contains it.
         private static int Main(string[] args)
         {
             ThreadPool.SetMinThreads(32, 32);
-            List<MethodInfo> tests = typeof(EngineTests).GetMethods(BindingFlags.Public | BindingFlags.Static)
-                .Where(m => m.DeclaringType == typeof(EngineTests) && (args.Length == 0 || m.Name.Contains(args[0])))
+            List<MethodInfo> tests = TestClasses.SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))
+                .Where(m => (args.Length == 0 || m.Name.Contains(args[0])))
                 .OrderByDescending(m => m.Name.StartsWith("Auto_")).ToList();       // the slow ones first
             int failed = 0;
             Stopwatch w = Stopwatch.StartNew();

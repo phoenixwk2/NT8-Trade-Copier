@@ -1,0 +1,40 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using NinjaTrader.Cbi;
+
+namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
+{
+    /// <summary>The accounts NinjaTrader knows now that Copy Groups may use.</summary>
+    public static class AccountDirectory
+    {
+        /// <summary>True until the acceptance checklist has passed. See the ground rules in docs/spec.md.</summary>
+        public static readonly bool SimulationOnly = true;
+
+        /// <summary>Account names, sorted, each with whether it is connected.</summary>
+        public static SortedDictionary<string, bool> Read()
+        {
+            SortedDictionary<string, bool> result = new SortedDictionary<string, bool>(StringComparer.OrdinalIgnoreCase);
+            foreach (Account a in All().Where(IsAllowed))
+                result[a.Name] = a.Connection != null && a.Connection.Status == ConnectionStatus.Connected;
+            return result;
+        }
+
+        /// <summary>The group's accounts that exist but may not be used.</summary>
+        public static List<string> NotAllowed(CopyGroupSettings s)
+        {
+            return All().Where(a => !IsAllowed(a) && (a.Name == s.MasterAccount || s.FollowerAccounts.Contains(a.Name)))
+                .Select(a => a.Name).ToList();
+        }
+
+        private static bool IsAllowed(Account a)
+        {
+            return !SimulationOnly || a.Provider == Provider.Simulator;
+        }
+
+        private static List<Account> All()
+        {
+            lock (Account.All) { return Account.All.ToList(); }
+        }
+    }
+}
