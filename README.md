@@ -44,9 +44,8 @@ is not included.</sub>
 > your setup on Sim accounts first.
 
 > [!WARNING]
-> **Never run the Simple Trade Copier V5 indicator and this add-on on the same accounts.** Every trade would be copied
-> twice. The add-on refuses to start while V5 has working orders on a group's accounts, but it cannot see a V5 that is
-> loaded and idle.
+> **Never run another trade copier on the same accounts.** Every trade would be copied twice, and Trade Copier cannot
+> see another copier that is loaded and idle.
 
 > [!WARNING]
 > **In Order Mode, place a target or stop only once the Master is in the position, or use an ATM.** An exit placed while
@@ -93,7 +92,7 @@ The [user guide](docs/guide.md) covers each step and every setting.
 |---|---|
 | [User guide](docs/guide.md) | Installing, setting up, both modes, every setting, RESET, Auto-Correct, troubleshooting |
 | [Development](docs/development.md) | Building, testing, screenshots, how NinjaTrader loads the add-on |
-| [Specification](docs/spec.md) | What version 1 does, and how it differs from the V5 indicator |
+| [Specification](docs/spec.md) | What version 1 does |
 | [Glossary](GLOSSARY.md) | The words used in the window and the code |
 | [Sim test checklist](docs/test-checklist.md) | Manual tests in NinjaTrader and their recorded results |
 | [Change log](CHANGELOG.md) | Every change in behavior and how to undo it |

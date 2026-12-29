@@ -71,7 +71,6 @@ The banner, `docs/images/banner.svg`, is edited by hand. Git ignores images ever
 | `src/Window` | The window |
 | `src` | The add-on itself and the file log |
 | `tests` | The simulated NinjaTrader and the tests |
-| `reference` | The V5 indicator this was ported from |
 
 Why the add-on and not the window owns copying is in [ADR 0001](adr/0001-add-on-owns-copying-window-is-a-view.md).
 

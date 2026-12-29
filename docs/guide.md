@@ -91,7 +91,7 @@ The multiplier never takes a Follower to zero: with 0.1, a Master position of 1 
 ## Turning copying on and off
 
 A group will not turn on if a saved account cannot be found, the Master is not connected, an account is already in
-another active group, or V5 has working orders on one of its accounts.
+another active group, or another copier's orders are still working on one of its accounts.
 
 Questions appear inside the window, so your charts keep working. Each one is named after the group it is about.
 
@@ -201,7 +201,7 @@ cancel by hand if needed. Turning a group off does not do it for you.
 | A group will not turn on | The message names the reason and the account |
 | **Out of Sync** | See [Staying in sync](#staying-in-sync) |
 | **not connected** | Reconnect it in NinjaTrader. After a Master disconnect, check the Followers and use RESET |
-| Every trade copied twice | Another copier, often the V5 indicator, is running on the same accounts. Turn one off |
+| Every trade copied twice | Another copier is running on the same accounts. Turn one off |
 | "The saved Copy Groups could not be read" | `settings.xml` is damaged and was left as it is. The message says why. The next save keeps a copy of it |
 
 Your groups are saved in `Documents\NinjaTrader 8\TradeCopier\settings.xml`.

@@ -8,11 +8,11 @@ using NinjaTrader.Cbi;
 namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 {
     /// <summary>
-    /// Copies one Copy Group's Master to its Followers. Ported from reference/SimpleTradeCopierV5.cs, which is the
-    /// authority on trading behavior; docs/spec.md lists the differences.
+    /// Copies one Copy Group's Master to its Followers. docs/spec.md describes its trading
+    /// behavior.
     /// </summary>
     /// <remarks>
-    /// Threading rules, kept from V5:
+    /// Threading rules:
     ///   - syncLock guards only the engine's own bookkeeping. Nothing that calls into NinjaTrader (Submit, Change, Cancel,
     ///     CreateOrder, locking Positions/Executions/Orders, reading order state) runs while it is held.
     ///   - NinjaTrader event handlers only capture data, do brief bookkeeping, and hand work off.

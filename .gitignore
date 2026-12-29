@@ -25,6 +25,9 @@ obj/
 # NinjaTrader's own assemblies are proprietary
 NinjaTrader*.dll
 
+# Local reference material, not published
+/reference/
+
 # Machine-specific build settings
 *.local.props
 

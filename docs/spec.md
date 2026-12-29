@@ -1,7 +1,7 @@
 # Trade Copier: V1 specification
 
 A compiled NinjaTrader 8 add-on that copies trading from a Master to its Followers without a chart. It ports the V5
-indicator in [reference/SimpleTradeCopierV5.cs](../reference/SimpleTradeCopierV5.cs).
+indicator, `SimpleTradeCopierV5.cs`, which is kept locally and is not part of this repository.
 
 Terms in capitals are defined in [GLOSSARY.md](../GLOSSARY.md). Items marked **Verify** are assumptions about
 NinjaTrader that must be checked on the Windows PC before code relies on them.

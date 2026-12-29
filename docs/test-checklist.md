@@ -3,7 +3,7 @@
 Detailed steps for the [acceptance checklist](spec.md#acceptance-checklist). This version covers the engine,
 the window, logging and the Dashboard, build steps 2 to 5.
 
-**Use Sim accounts for these steps.** V5 must be off on every account used here. The automated tests in `tests/` cover the same cases
+**Use Sim accounts for these steps.** No other trade copier may be running on any account used here. The automated tests in `tests/` cover the same cases
 against a simulated NinjaTrader. These steps check what a simulation cannot: how NinjaTrader itself behaves.
 
 ## Setup
@@ -139,7 +139,7 @@ says otherwise: ATM strategy None on M, multiplier off, max position 10, Auto-Co
 | S2 | Execution Mode, max position 1, copying off. F1 sells 2 by hand. Copying on, Yes at the prompt. M buys 2, then sells 2 | Prompt lists F1. After the buy: F2 long 1, F1 BLOCKED and still short 2, OUT OF SYNC. After the sell: both flat |
 | S3 | Execution Mode, Auto-Correct and Correct missed entries on, check every 3, settle 1, max attempts 2, cooldown 10. Risk template on F1 that allows 1 contract. M buys 2. Afterwards M goes flat and the template is removed | F1's order rejected, F2 long 2, OUT OF SYNC. Auto-Correct tries twice, then gives up. Note what NinjaTrader shows for an error |
 | S4 | Order Mode. M places a buy limit, stop market, stop limit and MIT away from the market, drags one, cancels all. Then an ATM entry whose stop trails by itself | Followers have the same orders, follow the drag and cancel. Their stops end at the price of M's |
-| S5 | Copying off. V5 in Order Mode copies a limit far from the market from M to F1. Turn V5 off, turn copying on. Then cancel both orders and remove V5 | Refused, naming F1 |
+| S5 | Copying off. Leave a limit far from the market working on F1 with a name that starts `TCv5`, as an older copier left it. Turn copying on. Then cancel it | Refused, naming F1 |
 | S6 | Live accounts flat with no orders. Execution Mode, M long 1. Internet off, then on. M buys 1, then goes flat | Warning and OUT OF SYNC. No order while disconnecting or reconnecting. Then each fill is copied once |
 
 ## Check of 1.0.0
@@ -166,7 +166,7 @@ says otherwise: ATM strategy None on M, multiplier off, max position 10, Auto-Co
 | S2 | Passed. Yes at the prompt. M bought 2: F2 bought 1, and F1's order for 3 was BLOCKED, with a warning in NinjaTrader's log. M sold 2: both went flat. The OUT OF SYNC display is as seen by the user |
 | S3 | Passed. NinjaTrader rejected F1's order ("Exceeds the instrument's maximum order quantity") while F2 went long 2. Auto-Correct tried twice, 12 s apart, was rejected both times, then gave up with a warning. F2 went flat with M. Each rejection gave an error line starting with "Trade Copier" in NinjaTrader's log, next to NinjaTrader's own. The user reported that the error came back with each attempt |
 | S4 | Passed. All four order types reached both Followers at M's prices. The limit's two moves were followed and all copies were cancelled. The ATM's stop trailed twice by itself, 25 s apart, and all three stops ended at 7482 and filled there. Moves that overlap were again not seen, and are covered by automated tests only |
-| S5 | Passed. V5's copy (`TCv5_O_...`) was working on F1 when copying was turned on. It was refused, naming F1. Both limits were then cancelled |
+| S5 | Passed. An older copier's order (`TCv5_O_...`) was working on F1 when copying was turned on. It was refused, naming F1. Both limits were then cancelled |
 | S6 | Passed. All connections were down for 37 s. One warning, no order while disconnecting or reconnecting, and nothing copied twice. M's next buy of 1 and sell of 2 were each copied once, and all went flat. OUT OF SYNC stayed on after reconnecting, as intended, because RESET was not pressed (as seen by the user) |
 
 In S6, F1's market order for 2 part-filled: 1, then 1 more 50 ms later. It is the first part fill seen on Sim, and was
