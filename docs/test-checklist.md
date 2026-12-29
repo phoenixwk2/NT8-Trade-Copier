@@ -152,8 +152,11 @@ in 0.2.3 is covered only by its automated test.
 | W7 | Passed as seen by the user. Nothing in either log contradicts it |
 | W8 | Passed. The logs show the workspace saved, the restart and the group loaded with copying off. The window was saved at its new size. Its place and size after the restart are as seen by the user |
 | W9 | Passed. Copying went on in the other workspace: a buy and a close on M were copied to both Followers. The New menu there opened a second window, as the code suggested, showing the same groups at the same size. Closing it left the first as it was |
+| W10 | Passed: NinjaTrader closed without hanging, and the copier log shows copying stopped as the add-on closed. The window did ask first, which the code means to skip during exit. Choosing Keep open did not stop the exit (as seen by the user), so the question is misleading there |
+| W11 | **No result.** The PC crashed and restarted while NinjaTrader was compiling with copying on. Windows recorded bugcheck 0x3B in the AMD display driver (amdkmdag). Neither the copier's nor NinjaTrader's log has anything about the compile. Whether the compile or the copier played a part is not known |
+| W12 | **Not testable** here: the Sim Followers have no connection of their own, as far as known |
 
-**Open:** W10 to W12, then E1, R1 and A1 once through the new window.
+**Open:** W11, then E1, R1 and A1 once through the new window.
 
 ## Watched in live use
 
