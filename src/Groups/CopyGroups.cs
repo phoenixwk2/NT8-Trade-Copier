@@ -151,6 +151,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (invalid != null) return invalid;
             lock (gate)
             {
+                if (disposed) return null;      // the groups are gone from memory: writing now would erase them from the file
                 if (days == file.KeepLogDays && !logDaysUnsaved) return null;
                 if (days != file.KeepLogDays) log.Write(LogKind.Info, "Log files are now kept for " + days + " day(s)");
                 file.KeepLogDays = log.KeepDays = days;

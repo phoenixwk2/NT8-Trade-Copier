@@ -10,6 +10,15 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
+## 0.4.1 - 2026-12-29 - found in the code review of 0.4.0 (Sim check: not run yet)
+
+**C20 - Closing the add-on could erase the saved Copy Groups**. Branch `feat/logging`
+- Was: only in 0.4.0. If the add-on closed while a new number of days was typed in the Logging tab but not yet in use, or
+  could not be saved before, `settings.xml` was written without any groups. The groups are let go before the window closes.
+- Now: nothing is written once the add-on is closing. A number still being typed at that moment is not saved.
+- Code: `SetKeepLogDays` in `src/Groups/CopyGroups.cs`. Tests: `Groups_LogDaysAfterClosingKeepTheSavedGroups`.
+- Watch: compiling any NinjaScript with the copier window open (W11). The groups must still be there afterwards.
+
 ## 0.4.0 - 2026-12-29 - build step 4, logging (Sim check: L1 to L8, passed 2026-12-29)
 
 Branch `feat/logging`. How orders are copied is unchanged.

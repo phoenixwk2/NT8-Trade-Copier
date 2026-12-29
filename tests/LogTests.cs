@@ -183,6 +183,21 @@ namespace TradeCopier.Tests
             });
         }
 
+        // The add-on closes its groups first and its windows after that, and a closing window saves the days typed in it
+        public static void Groups_LogDaysAfterClosingKeepTheSavedGroups()
+        {
+            InFolder(dir =>
+            {
+                CopyEngine added;
+                CopyGroups g = new CopyGroups(dir, "test");
+                Eq(null, g.Add(out added), "add");
+                g.Dispose();
+                g.SetKeepLogDays(60);
+                using (CopyGroups again = new CopyGroups(dir, "test"))
+                    Eq(1, again.Engines.Count, "saved groups");
+            });
+        }
+
         public static void Groups_LogDaysDoNotReplaceAnUnreadableFile()
         {
             InFolder(dir =>
