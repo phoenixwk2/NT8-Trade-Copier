@@ -45,6 +45,12 @@ dotnet run --project tests/TradeCopier.Tests.csproj -c Release
 They include the window, except NinjaTrader's own frame around it. They cannot prove how NinjaTrader itself behaves. For
 that, follow the [Sim test checklist](test-checklist.md).
 
+## Changes to main
+
+`main` takes no direct pushes. Work on a branch, push it, open a pull request and merge it on GitHub, then update the
+local copy with `git pull`. `scripts/protect-github.ps1` sets up these rules, and also keeps `main` and the version tags
+from being deleted or rewritten.
+
 ## Pictures
 
 To see the window without NinjaTrader, this draws its main states, error cases included, to PNG files:
