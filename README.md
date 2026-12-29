@@ -3,9 +3,11 @@
 A NinjaTrader 8 add-on that copies trading from one account to others. See the [specification](docs/spec.md) and the
 [glossary](GLOSSARY.md). The [change log](CHANGELOG.md) lists every change and how to undo it.
 
-**Status:** build step 2, the copy engine. Control Center > New > Trade Copier opens a temporary test window with two
-Copy Groups. **It sends orders.** The window lists simulation accounts only. Use it on Sim until the whole acceptance
-checklist passes.
+**Status:** build step 3, the window. Control Center > New > Trade Copier opens it. Add a Copy Group, choose its Master and
+Followers, press Save, then turn it ON. **It sends orders.** Only simulation accounts can be used until the whole
+acceptance checklist passes.
+
+Copy Groups are saved in `Documents\NinjaTrader 8\TradeCopier\settings.xml`. Copying is always off after a restart.
 
 > **Never run the Simple Trade Copier V5 indicator and this add-on on the same accounts.** Every trade would be copied
 > twice. The add-on refuses to start while V5 has working orders on a group's accounts, but it cannot see a V5 that is
@@ -49,6 +51,13 @@ account. Every test must pass before a merge.
 
 ```powershell
 dotnet run --project tests/TradeCopier.Tests.csproj -c Release
+```
+
+They include the window, except NinjaTrader's own frame around it. To see it without NinjaTrader, this draws its main
+states to PNG files:
+
+```powershell
+dotnet run --project tests/TradeCopier.Tests.csproj -c Release -- render C:\Temp\copier
 ```
 
 They cannot prove how NinjaTrader itself behaves. For that, follow the [Sim test checklist](docs/test-checklist.md).

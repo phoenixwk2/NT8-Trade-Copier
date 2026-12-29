@@ -1,7 +1,7 @@
 # Sim test checklist
 
-Detailed steps for the [acceptance checklist](spec.md#acceptance-checklist). This version covers the engine, build
-step 2, through the temporary test window. Steps for the real window, settings and full logging come with those steps.
+Detailed steps for the [acceptance checklist](spec.md#acceptance-checklist). This version covers the engine and
+the window, build steps 2 and 3. Steps for full logging and the Dashboard come with those steps.
 
 **Sim accounts only.** V5 must be off on every account used here. The automated tests in `tests/` cover the same cases
 against a simulated NinjaTrader. These steps check what a simulation cannot: how NinjaTrader itself behaves.
@@ -12,10 +12,28 @@ against a simulated NinjaTrader. These steps check what a simulation cannot: how
    Center > Accounts if needed. All start flat with no working orders.
 2. Open Control Center > New > Trade Copier. **Check that only simulation accounts are listed.** Stop if any other
    account appears.
-3. In group Test 1 choose M as Master, and F1 and F2 as Followers. Use a liquid instrument, quantity 1 or 2.
-4. Trade M from a SuperDOM or Chart Trader. Watch the Positions and Orders tabs and the log in the test window.
+3. Add a group, name it Test 1, choose M as Master, and F1 and F2 as Followers, and press Save. Add Test 2 for the steps
+   that name it. Use a liquid instrument, quantity 1 or 2.
+4. Trade M from a SuperDOM or Chart Trader. Watch the Positions and Orders tabs and the log file.
 
 The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains account names, so do not share or commit it.
+
+## Window and saved settings
+
+| # | Do | Expect |
+|---|---|---|
+| W1 | Open the window the first time | NinjaTrader's own title bar, "No Copy Groups yet", all text readable |
+| W2 | Add a group, choose accounts, change Max position, do not save | "Unsaved changes". ON and RESET are greyed out |
+| W3 | Save, set Order Mode, save, then restart NinjaTrader | Group, accounts and Order Mode are back. Copying is off |
+| W4 | Turn it ON | Status Copying. Settings greyed out with a note saying why |
+| W5 | F1 long 1, press RESET. While the question is open, scroll and click on a chart | The question names the group. The chart still works. Answer No |
+| W6 | Copying ON, close the window | Asked first. Keep open keeps it. Close window closes it and copying goes on |
+| W7 | Open it again from the New menu, then choose Trade Copier again while it is open | Shows Copying. The second time it comes to the front, no second window |
+| W8 | Move and resize it, save the workspace, restart NinjaTrader | Same place and size, with the groups in it |
+| W9 | Copying ON, switch to another workspace, trade M, then switch back | Copying goes on. Note what the New menu does in the other workspace |
+| W10 | Copying ON, close NinjaTrader with the window open | NinjaTrader closes and does not hang. Note whether the window asks first |
+| W11 | Compile any NinjaScript while copying | Copying is off afterwards or still runs. Note which, and that the window agrees |
+| W12 | Disconnect a Follower's connection, if it has one of its own | "1 not connected" within about a second |
 
 ## Execution Mode
 
@@ -55,9 +73,9 @@ The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains acco
 | R1 | Copying off. F1 buys 1 by hand. RESET | Preview shows F1 going flat. After Yes it is flat |
 | R2 | Same, with a stop on F1's position | Asked about the stop. Yes cancels it before F1 is flattened |
 | R3 | F1 long 1, turn copying on | Out-of-sync prompt. No leaves copying off |
-| R4 | Test 1 copying. In Test 2 use F1, press COPY and then RESET | Both refused, naming F1 |
+| R4 | Test 1 copying. In Test 2 use F1, turn it ON and then press RESET | Both refused, naming F1 |
 | R5 | Test 2 with its own Master and Follower, both groups on | Each Follower follows only its own Master |
-| R6 | Close and reopen the test window while copying | Warned on closing. Copying continues and shows on reopening |
+| R6 | Close and reopen the window while copying | Warned on closing. Copying continues and shows on reopening |
 | R7 | Copying off, M flat, F1 long 1. Press RESET. While the preview is open, **sell** 1 on M, then Yes | RESET aborts, nothing sent, OUT OF SYNC (C02). If M buys 1 instead, F1 already matches: 0 orders and no abort |
 | R8 | M short 1, F1 long 1 with its own sell stop, copying off. Press RESET, Yes | Asked about the stop. It is cancelled, then F1 is short 1 (C10) |
 | R9 | Max Position 1, M short 1, F1 long 2 with its own sell stop, copying off. Press RESET, Yes | Not asked about the stop. Log says BLOCKED, F1 stays long 2, its stop still works, OUT OF SYNC (C11) |
@@ -120,6 +138,8 @@ during a RESET (C12), and an Orphan that fills instead of cancelling, are covere
 
 **0.2.3.** E1, O13 and a RESET of two flat Followers to a long Master passed, checked against both logs. The C12 fault fixed
 in 0.2.3 is covered only by its automated test.
+
+**0.3.0.** Not installed yet. **Open:** W1 to W12, then E1, O3, R1 and A1 once through the new window.
 
 ## Watched in live use
 

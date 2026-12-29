@@ -8,7 +8,29 @@ that change undone.
 - To undo one, run `git revert` on its commits, newest first, then run all tests. Its own tests will fail, which is
   expected: revert or remove them too, and record the rollback here.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
-- The commits named here are on `feat/engine`.
+- The commits named here are on `feat/engine`, unless the entry names another branch.
+
+## 0.3.0 - 2026-12-28 - build step 3, the window (Sim check open: W1 to W12)
+
+**C15 - The production window, and Copy Groups that are saved**. Commits `facee8e` and the one with C15 in its subject. Branch
+`feat/copier-window`
+- Was: a temporary test window with two fixed groups. Nothing was saved, so after a restart every group was back in
+  Execution Mode with default settings.
+- Now: any number of groups, kept in `TradeCopier\settings.xml` in the NinjaTrader user folder. Edits count only after
+  Save. ON and RESET are blocked for a group with unsaved edits; turning it off never is. Copying still starts off.
+- The engine trades as before. It gained `TryClose`, which refuses while copies it sent are still working, and the
+  setting ranges moved into `CopyGroupSettings`.
+- Questions are shown inside the copier window. A normal dialog could freeze charts that share its thread.
+- An unreadable settings file gives no groups and a message. A copy is kept before it is overwritten.
+- Code: `src/Groups`, `src/Window`, `src/TradeCopierAddOn.cs`. Tests: `File_*`, `Groups_*`, `View_*`.
+- Watch: the title bar, workspaces and closing with NinjaTrader are not covered by the automated tests, only by W1 to W12.
+- Gone until build step 4: the live log. "Open log folder" opens the files.
+
+**C16 - Accounts that are not simulation accounts are refused**. Same commits
+- Was: the test window did not list them, and nothing else checked.
+- Now: turning a group on, or RESET, is also refused if the settings file names one. `AccountDirectory.SimulationOnly`
+  lifts this once the acceptance checklist has passed.
+- Tests: `Groups_LiveAccountIsRefusedUntilAllowed`.
 
 ## 0.2.4 - 2026-12-28 - found in Sim test C3 (Sim check: E8 passed)
 
