@@ -22,6 +22,22 @@ namespace NinjaTrader.Core
     }
 }
 
+namespace NinjaTrader.Gui.Tools
+{
+    public static class NTWindow
+    {
+        // As NinjaTrader 8.1.9.1 does when it exits: its windows are closed from a lambda inside ApplicationExit
+        public static void ApplicationExit(Action closeWindow)
+        {
+            bool done = false;
+            // Work after the call keeps the lambda on the stack in a Release build, where NinjaTrader's also is
+            Action queued = () => { closeWindow(); done = true; };
+            queued();
+            GC.KeepAlive(done);
+        }
+    }
+}
+
 namespace NinjaTrader.Cbi
 {
     public enum ConnectionStatus { Disconnected, Disconnecting, ConnectionLost, Connected, Connecting }

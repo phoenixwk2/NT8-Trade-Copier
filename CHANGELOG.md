@@ -10,6 +10,19 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
+## 0.3.1 - 2026-12-28 - found in Sim test W10 (Sim check: open)
+
+**C17 - No question while NinjaTrader is closing**. Branch `feat/copier-window`
+- Was: closing NinjaTrader with the copier window open while copying asked "Copying stays ON after this window closes".
+  That was wrong: copying stopped, and Keep open did not stop NinjaTrader closing.
+- Cause: NinjaTrader 8.1.9.1 closes its windows from `NTWindow.ApplicationExit` before it sets
+  `Core.Globals.IsApplicationExiting`, the flag the window checked. Seen in a stack trace from a diagnostic build.
+- Now: the window also looks for that method among its callers, and closes without asking.
+- Code: `src/Window/HostExit.cs`, `src/Window/CopierWindow.cs`. Test: `View_NinjaTraderExitIsRecognized`.
+- Watch: this relies on a method name inside NinjaTrader. After a NinjaTrader update, if the question comes back on
+  exit, the name has changed. Unsaved edits are dropped without a question on exit, as before the question had no
+  effect there.
+
 ## 0.3.0 - 2026-12-28 - build step 3, the window (Sim check: W1 to W11, E1, O3, R1 and A1 passed, W12 not testable)
 
 **C15 - The production window, and Copy Groups that are saved**. Commits `facee8e`, `6cfc8d7` and `aea884a`. Branch

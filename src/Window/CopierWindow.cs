@@ -64,7 +64,8 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private void OnClosingWindow(object sender, CancelEventArgs e)
         {
             // A question nobody can see, or one during NinjaTrader's own exit, would block it
-            if (e.Cancel || view == null || skipQuestions || !IsVisible || Core.Globals.IsApplicationExiting) return;
+            if (e.Cancel || view == null || skipQuestions || !IsVisible || Core.Globals.IsApplicationExiting
+                || HostExit.IsClosingWindows()) return;
             if (view.IsAsking)
             {
                 e.Cancel = true;

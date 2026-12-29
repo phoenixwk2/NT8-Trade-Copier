@@ -222,6 +222,14 @@ namespace TradeCopier.Tests
 
         // ---------------------------------------------------------------- tests
 
+        public static void View_NinjaTraderExitIsRecognized()
+        {
+            bool duringExit = false;
+            NinjaTrader.Gui.Tools.NTWindow.ApplicationExit(() => duringExit = HostExit.IsClosingWindows());
+            True(duringExit, "a close coming from NinjaTrader's exit is not recognized");
+            True(!HostExit.IsClosingWindows(), "an ordinary close is taken for NinjaTrader's exit");
+        }
+
         public static void View_EditIsUsedOnlyAfterSave()
         {
             OnUiThread(() =>
