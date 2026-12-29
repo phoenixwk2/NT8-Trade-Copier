@@ -105,5 +105,49 @@ namespace TradeCopier.Tests
                 Eq(0, b.Figures.Read().DelayFills, "delay is for Execution Mode only");
             }
         }
+
+        public static void Order_MarketFillBeforeTheMasterIsComparedLater()
+        {
+            using (Bench b = new Bench())
+            {
+                b.Settings.Mode = CopyGroupMode.Order;
+                b.Enable();
+                b.M.HoldMarketOrders = true;
+                Order m = b.Place(b.M, OrderAction.Buy, 2);
+                b.Nets("Followers filled first", 2, 2);
+                Eq(0, b.Figures.Read().SlippageFills, "nothing to compare with yet");
+                b.True(b.Log.Contains("no price to compare yet"), "the log says so");
+
+                b.Market.Post(() => b.Market.DoFill(m, 1, 4999));
+                b.Settle();
+                Eq(0, b.Figures.Read().SlippageFills, "the Master's average is not final yet");
+                b.Market.Post(() => b.Market.DoFill(m, 1, 4999.5));
+                b.Settle();
+                CopyFigures.Totals t = b.Figures.Read();
+                Eq(2, t.SlippageFills, "each fill compared once");
+                Near(3, t.AverageSlippage, "5000 against an average of 4999.25");
+                b.True(b.Log.Contains("vs master fill 4999.25 = +3 ticks"), "logged");
+                Eq(2, b.F.Sum(f => f.Submits), "no other order was sent");
+            }
+        }
+
+        public static void Order_MarketFillWaitsForTheRestOfTheMaster()
+        {
+            using (Bench b = new Bench(1))
+            {
+                b.Settings.Mode = CopyGroupMode.Order;
+                b.Enable();
+                b.M.HoldMarketOrders = b.F[0].HoldMarketOrders = true;
+                Order m = b.Place(b.M, OrderAction.Buy, 2);
+                b.Market.Post(() => b.Market.DoFill(m, 1, 4999));
+                b.Settle();
+                b.Fill(b.F[0].LiveOrders.Single());
+                Eq(0, b.Figures.Read().SlippageFills, "the Master is only part-filled");
+                b.Market.Post(() => b.Market.DoFill(m, 1, 4999.5));
+                b.Settle();
+                Eq(1, b.Figures.Read().SlippageFills, "fills compared");
+                Near(3, b.Figures.Read().AverageSlippage, "against the full average");
+            }
+        }
     }
 }

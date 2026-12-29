@@ -133,6 +133,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public bool Failed;
             public bool Done;
             public bool Filled;             // done because it filled
+            public double UncomparedFill;   // market order: average fill still to be compared with the Master's (0 = none)
             public string Oco = string.Empty;       // follower-side OCO id of the live order ("" if none)
             public string OcoUsedSuffix;            // suffix of the OCO id this twin last submitted with (null = never submitted by this copier run)
             public DateTime GrowSince;              // UTC time a part-filled exit first looked too small (default = it does not)
