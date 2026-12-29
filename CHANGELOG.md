@@ -12,7 +12,7 @@ that change undone.
 
 ## 0.4.1 - 2026-12-29 - found in the code review of 0.4.0 (Sim check: not run yet)
 
-**C20 - Closing the add-on could erase the saved Copy Groups**. Branch `feat/logging`
+**C20 - Closing the add-on could erase the saved Copy Groups**. Commit `519dc3a`. Branch `feat/logging`
 - Was: only in 0.4.0. If the add-on closed while a new number of days was typed in the Logging tab but not yet in use, or
   could not be saved before, `settings.xml` was written without any groups. The groups are let go before the window closes.
 - Now: nothing is written once the add-on is closing. A number still being typed at that moment is not saved.
