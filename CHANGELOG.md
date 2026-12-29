@@ -12,7 +12,7 @@ that change undone.
 
 ## 0.3.1 - 2026-12-28 - found in Sim test W10 (Sim check: open)
 
-**C17 - No question while NinjaTrader is closing**. Branch `feat/copier-window`
+**C17 - No question while NinjaTrader is closing**. Commit `0ad3d69`. Branch `feat/copier-window`
 - Was: closing NinjaTrader with the copier window open while copying asked "Copying stays ON after this window closes".
   That was wrong: copying stopped, and Keep open did not stop NinjaTrader closing.
 - Cause: NinjaTrader 8.1.9.1 closes its windows from `NTWindow.ApplicationExit` before it sets
