@@ -14,7 +14,7 @@ that change undone.
 
 Branch `feat/allow-live-accounts`. How orders are copied is unchanged.
 
-**C24 - Every account can be used, live ones included**. Commit `d2bd159`
+**C24 - Every account can be used, live ones included**. Commit `eb1dc5e`
 - Was: only simulation accounts were listed, and turning on or RESET was refused if the settings file named another (C16).
 - Now: every account NinjaTrader knows is listed and can be Master or Follower. Decided by the user after the acceptance
   checklist passed on 0.5.0. There is no extra question or limit for a live account.
@@ -27,14 +27,14 @@ Branch `feat/allow-live-accounts`. How orders are copied is unchanged.
 
 Branch `feat/dashboard`. Which orders are sent, and when, is unchanged.
 
-**C21 - The copier's own figures count per trading day**. Commit `e2e5f8d`
+**C21 - The copier's own figures count per trading day**. Commit `04ff9ff`
 - Was: orders sent, filled and failed were counted per group, set back to 0 by RESET, and shown nowhere. Copy delay was not
   measured.
 - Now: one set of figures for all groups, from 6:00 PM New York time: orders, slippage against the Master's fill, and copy
   delay in Execution Mode. RESET, turning copying off and removing a group no longer clear them. A restart does.
 - Code: `src/Engine/CopyFigures.cs`, `src/Engine/TradingDay.cs`, and calls in `src/Engine`. Tests: `Day_*`, `Figures_*`.
 
-**C22 - Slippage of Order Mode market orders** (26). Commit `cddd5ab`
+**C22 - Slippage of Order Mode market orders** (26). Commit `1ec3fa5`
 - Was: a Follower's market order that filled before the Master's had "no price to compare", 7 of 68 in the logs so far. If
   the Master's order was part-filled at that moment, the unfinished average was used. V5 had the same faults.
 - Now: the comparison waits until the Master's order is done. The log then has a FILL line ending in "no price to compare
@@ -43,7 +43,7 @@ Branch `feat/dashboard`. Which orders are sent, and when, is unchanged.
 - Watch: only the log and the average change. If the Master's order is cancelled without a fill, nothing is compared.
   Without C22, `Figures_OrderModeCountsOnlyMarketSlippage` of C21 fails too.
 
-**C23 - Dashboard tab**. Commits `cf6f8d6`, `59da996`
+**C23 - Dashboard tab**. Commits `590a912`, `15f9828`
 - Now: the window opens on a Dashboard with the day's key figures and a table that switches between the accounts and their
   trading performance. It reads NinjaTrader about once a second on its own thread, only while the tab is shown.
 - Code: `src/Window/DashboardTab.cs`, `src/Groups/DashboardReader.cs`, `src/Groups/TradeStats.cs`,
@@ -54,7 +54,7 @@ Branch `feat/dashboard`. Which orders are sent, and when, is unchanged.
 
 ## 0.4.1 - 2026-12-29 - found in the code review of 0.4.0 (installed 2026-12-29; C20 is proven by its automated test only)
 
-**C20 - Closing the add-on could erase the saved Copy Groups**. Commit `519dc3a`. Branch `feat/logging`
+**C20 - Closing the add-on could erase the saved Copy Groups**. Commit `442382d`. Branch `feat/logging`
 - Was: only in 0.4.0. If the add-on closed while a new number of days was typed in the Logging tab but not yet in use, or
   could not be saved before, `settings.xml` was written without any groups. The groups are let go before the window closes.
 - Now: nothing is written once the add-on is closing. A number still being typed at that moment is not saved.
@@ -66,7 +66,7 @@ Branch `feat/dashboard`. Which orders are sent, and when, is unchanged.
 
 Branch `feat/logging`. How orders are copied is unchanged.
 
-**C18 - Logging in full**. Commit `79bbba8`
+**C18 - Logging in full**. Commit `05beee8`
 - Was: one file per day, kept for ever, with no size limit and no debug detail. The window could only open the folder.
 - Now: a Logging tab with a debug switch, the number of days to keep log files, and the live log while debug is on. Debug
   can be switched while copying and is off at every start. It adds each order event, why a copy was or was not sent, and
@@ -82,7 +82,7 @@ Branch `feat/logging`. How orders are copied is unchanged.
 - Watch: whether NinjaTrader shows anything more than a line in the Log tab for an error. Its code for this cannot be read.
   An order that stays stuck gives a warning at every Auto-Correct check, so it now repeats in the Log tab too.
 
-**C19 - Some answers to questions were not logged** (25). Commit `bbed27a`
+**C19 - Some answers to questions were not logged** (25). Commit `bbd3083`
 - Was: turning copying on although Followers did not match, cancelling orders before a RESET, and the answers when closing
   the window left no line saying what was chosen. V5 had the same gap in the first two.
 - Now: the window logs every question's title and the button that was clicked. Debug adds the question's text.
@@ -90,7 +90,7 @@ Branch `feat/logging`. How orders are copied is unchanged.
 
 ## 0.3.1 - 2026-12-28 - found in Sim test W10 (Sim check: W6 and W10 passed)
 
-**C17 - No question while NinjaTrader is closing**. Commit `0ad3d69`. Branch `feat/copier-window`
+**C17 - No question while NinjaTrader is closing**. Commit `5c84f22`. Branch `feat/copier-window`
 - Was: closing NinjaTrader with the copier window open while copying asked "Copying stays ON after this window closes".
   That was wrong: copying stopped, and Keep open did not stop NinjaTrader closing.
 - Cause: NinjaTrader 8.1.9.1 closes its windows from `NTWindow.ApplicationExit` before it sets
@@ -103,7 +103,7 @@ Branch `feat/logging`. How orders are copied is unchanged.
 
 ## 0.3.0 - 2026-12-28 - build step 3, the window (Sim check: W1 to W11, E1, O3, R1 and A1 passed, W12 not testable)
 
-**C15 - The production window, and Copy Groups that are saved**. Commits `facee8e`, `6cfc8d7` and `aea884a`. Branch
+**C15 - The production window, and Copy Groups that are saved**. Commits `5020c86`, `66483d6` and `f15e081`. Branch
 `feat/copier-window`
 - Was: a temporary test window with two fixed groups. Nothing was saved, so after a restart every group was back in
   Execution Mode with default settings.
@@ -113,21 +113,21 @@ Branch `feat/logging`. How orders are copied is unchanged.
   setting ranges moved into `CopyGroupSettings`.
 - Questions are shown inside the copier window. A normal dialog could freeze charts that share its thread.
 - An unreadable settings file gives no groups and a message. A copy is kept before it is overwritten.
-- Found in the code review and fixed in `aea884a`, before the first Sim check. A save that failed on disk could not be
+- Found in the code review and fixed in `f15e081`, before the first Sim check. A save that failed on disk could not be
   tried again: now the edits stay open and Save works again. A Follower listed twice in the file was still copied after
   being unticked: now it is read once. Tests: `View_FailedDiskWriteCanBeSavedAgain`, `File_RepeatedFollowerIsReadOnce`.
 - Code: `src/Groups`, `src/Window`, `src/TradeCopierAddOn.cs`. Tests: `File_*`, `Groups_*`, `View_*`.
 - Watch: the title bar, workspaces and closing with NinjaTrader are not covered by the automated tests, only by W1 to W12.
 - Gone until build step 4 (C18): the live log. "Open log folder" opens the files.
 
-**C16 - Accounts that are not simulation accounts are refused**. Commits `facee8e` and `6cfc8d7`
+**C16 - Accounts that are not simulation accounts are refused**. Commits `5020c86` and `66483d6`
 - Was: the test window did not list them, and nothing else checked.
 - Now: turning a group on, or RESET, is also refused if the settings file names one. Lifted by C24.
 - Tests: `Groups_LiveAccountIsRefusedUntilAllowed`.
 
 ## 0.2.4 - 2026-12-28 - found in Sim test C3 (Sim check: E8 passed)
 
-**C14 - Execution Mode could be turned on over Order Mode's working copies without a word** (24). Commit `c6b726e`
+**C14 - Execution Mode could be turned on over Order Mode's working copies without a word** (24). Commit `c3ba6a9`
 - Was: only Order Mode looked for copies left working. Turning on Execution Mode said nothing, so a copy could fill on
   top of the market order sent for the same Master fill, and a Follower ended bigger than the Master. V5 did the same.
   Seen on Sim in C3, where copying was on in Execution Mode for a moment after a restart. Nothing filled then.
@@ -144,7 +144,7 @@ Branch `feat/logging`. How orders are copied is unchanged.
 
 ## 0.2.3 - 2026-12-28 - found in the pre-merge review (short Sim check: see the test checklist)
 
-**C12, continued - An ignored order's fills could turn a later exit into an entry** (22). Commit `a5f30f6`
+**C12, continued - An ignored order's fills could turn a later exit into an entry** (22). Commit `1150b5a`
 - Was: if a Master order that had been declined at adoption had part-filled, and was reported as Accepted or Working again
   while a RESET was running, its fills were kept as "waiting to be copied". Later orders on that instrument were judged by
   the wrong Master position. In the reproduction, a Master exit sold a flat Follower short.
@@ -156,7 +156,7 @@ Branch `feat/logging`. How orders are copied is unchanged.
 
 ## 0.2.2 - 2026-12-28 - found in Sim testing of 0.2.1
 
-**C13, continued - A late entry that had waited could still be left open** (23). Commit `53b6435`
+**C13, continued - A late entry that had waited could still be left open** (23). Commit `4e959ee`
 - Was: if the late entry had sat unfilled for more than a second and then showed filled before the position did, the close
   that was due was dropped. Nothing was logged and nothing was flagged. Seen on Sim with 0.2.1 (O13, first run).
 - Now: a new fill keeps the close due until the position shows it.
@@ -168,7 +168,7 @@ Branch `feat/logging`. How orders are copied is unchanged.
 
 Found by reviewing 0.2.0 before merging. Each one had a failing test before it was fixed.
 
-**C11 - A Follower could lose its stop and keep its position** (21). Commit `f9f2cec`
+**C11 - A Follower could lose its stop and keep its position** (21). Commit `fb08425`
 - Was: RESET and Auto-Correct cancelled a Follower's exit orders first, and only then found that the correction was over
   2 x Max Position or that the Follower was disconnected. No order was sent, and the stop was gone. V5 did the same when
   flattening, and C10 had extended it to reversals.
@@ -178,14 +178,14 @@ Found by reviewing 0.2.0 before merging. Each one had a failing test before it w
 - Tests: `Reset_KeepsStopsOfAFollowerItCannotMove`, `Reset_AbortsIfAStopAppearsWhileCancelling`,
   `Auto_KeepsStopsWhenTheMoveIsTooLarge`.
 
-**C06, continued - An Orphan that filled was not counted** (16). Commit `5516601`
+**C06, continued - An Orphan that filled was not counted** (16). Commit `087d51b`
 - Was: Orphans were cancelled after positions had been read. If one filled instead, the Follower ended too large, unflagged.
 - Now: Orphans are cancelled before positions are read, and before copying shows as on. A fill is counted and flagged.
 - Code: `RunEnable` in `CopyEngine.Enable.cs`, `ApplyAdoptionPlan` in `CopyEngine.Adoption.cs`.
 - Tests: `Order_OrphanThatFillsWhileAdoptingIsCounted`, `Order_TurnedOffWhileOrphansAreCancelled`.
 - Watch: cancelling Orphans can take up to 6 seconds, and copying shows as being turned on until it is done.
 
-**C12 - A Master exit could be copied as an entry** (22). Commit `561faa4`
+**C12 - A Master exit could be copied as an entry** (22). Commit `0bf2813`
 - Was: an order the Master placed and filled while copying was being turned on, or during a RESET, was judged by a
   position that already included its own fill. Closing a long looked like opening a short, so a flat Follower was sold short.
 - Now: such an order is judged by the Master's position before its own fills. Those fills also count when working out what
@@ -196,7 +196,7 @@ Found by reviewing 0.2.0 before merging. Each one had a failing test before it w
   `Order_RoundTripWhileAdoptingIsClassedInOrder`, `Order_MasterExitDuringResetIsNotCopiedAsAnEntry`.
 - Watch: relies on NinjaTrader's executions naming their order. The property exists, but this is not yet confirmed on Sim.
 
-**C13 - A Follower was left in a position when the Master got out first** (23). Commit `1fb3720`
+**C13 - A Follower was left in a position when the Master got out first** (23). Commit `8cb3ce1`
 - Was: if the Master's exit filled before a Follower's entry did, the Held exit was dropped. When the entry then filled, the
   Follower stayed in the position with no exit and no flag. V5 did the same.
 - Now (decided by the user, 2026-12-28): the Follower's late entry is left working, and what fills is closed at market. The
@@ -214,14 +214,14 @@ Found by reviewing 0.2.0 before merging. Each one had a failing test before it w
 These differ from V5. All were reproduced in the simulated NinjaTrader before being fixed. Numbers in brackets are the
 items in the [specification](docs/spec.md#changes-from-v5).
 
-**C01 - RESET while the Master is disconnected** (11). Commit `8bda0c4`
+**C01 - RESET while the Master is disconnected** (11). Commit `682d0c4`
 - Was: RESET ran. If NinjaTrader reported no positions, it would flatten every Follower.
 - Now: refused, and checked again by the worker before anything is sent.
 - Code: `CopyEngine.Reset.cs`, `IsConnected` in `CopyEngine.Helpers.cs`.
 - Tests: `Reset_RefusedWhileMasterDisconnected`, `Reset_AbortsIfMasterDisconnectsWhilePromptIsOpen`.
 - Watch: a Master whose connection NinjaTrader never reports as Connected cannot be RESET.
 
-**C02 - RESET sent moves that were not confirmed** (12). Commits `5787b0a`, `d821dac`
+**C02 - RESET sent moves that were not confirmed** (12). Commits `156c249`, `a9f0bf4`
 - Was: positions were read again after the prompt and acted on, whatever had been shown. Stops found before the prompt
   were the only ones cancelled.
 - Now: RESET aborts and flags Out of Sync if positions changed, a new exit order appeared, or an order filled while it
@@ -232,7 +232,7 @@ items in the [specification](docs/spec.md#changes-from-v5).
   `Reset_AbortsIfAStopAppearsWhilePromptIsOpen`, `Reset_AbortsIfAnOrderFillsInsteadOfCancelling`.
 - Watch: RESET aborts more often while the Master is trading. Press it again once things are quiet.
 
-**C03 - Follower lost its bracket when the Master exited first** (13). Commit `337b318`
+**C03 - Follower lost its bracket when the Master exited first** (13). Commit `91f7ccc`
 - Was: the Master's target filled, OCO cancelled its stop, and the copier cancelled the Follower's stop. OCO then took
   the Follower's target as well, leaving it in the position with no protection.
 - Now: when a Master exit is cancelled because its OCO sibling filled, the Follower's bracket keeps working. Cancelling
@@ -242,13 +242,13 @@ items in the [specification](docs/spec.md#changes-from-v5).
   `Order_OcoEntries_UnfilledPairIsStillCancelled`.
 - Watch: the Follower can stay in a trade after the Master is out. Auto-Correct, if on, then closes it.
 
-**C04 - OCO id reused after copying was turned off and on** (14). Commit `9446b13`
+**C04 - OCO id reused after copying was turned off and on** (14). Commit `45d9902`
 - Was: an adopted bracket got the id of the cancelled one, which NinjaTrader rejects.
 - Now: every enable uses new ids. A leg that joins a re-linked bracket takes that bracket's id.
 - Code: `NewOcoSuffix` and `ExecuteCreate` in `CopyEngine.OrderMode.cs`, `RunEnable`, `ApplyAdoptionPlan`.
 - Tests: `Order_ReAdoptedBracketGetsUnusedOco`, `Order_NewLegJoinsRelinkedOco`.
 
-**C05 - Part-filled Follower orders ignored the Master's changes** (15). Commits `80ae842`, `0fe5cb8`
+**C05 - Part-filled Follower orders ignored the Master's changes** (15). Commits `435884d`, `8533ca8`
 - Was: a change was sent only to Working or Accepted orders, and a part-filled one was skipped silently.
 - Now: price and quantity changes reach part-filled orders. Quantities count what has already filled. If the Master
   cuts its order to no more than the Follower has filled, the rest is cancelled, and flagged if the Follower has too much.
@@ -258,8 +258,8 @@ items in the [specification](docs/spec.md#changes-from-v5).
   `Order_MasterShrinksBelowFollowerFill_RestCancelled`, `Order_RejectedChangeDoesNotLeaveAnExitBehind`.
 - Watch: assumes NinjaTrader and the broker accept a change to a part-filled order. Not yet confirmed on Sim.
 
-**C06 - Adopting a part-filled Master entry oversized the Follower** (16). Commits `1d3317a`, `63e93dd`,
-`c21c25a`, `871305b`
+**C06 - Adopting a part-filled Master entry oversized the Follower** (16). Commits `5caebcf`, `9ea7aec`,
+`1f83f02`, `1a706d6`
 - Was: the Master's full quantity was sent. A Follower already holding 2 of 5 ended with 7.
 - Now: only what the Follower lacks is sent, and later Master changes keep that difference. What it lacks is shared out
   once over all part-filled orders on that side, for adopted and re-linked orders alike. The numbers are read together,
@@ -275,7 +275,7 @@ items in the [specification](docs/spec.md#changes-from-v5).
 - Watch: turning copying on takes at least 250 ms longer when a Master order is part-filled. If NinjaTrader's position
   lags a fill by more than that, the quantity can still be wrong.
 
-**C07 - Master orders placed while copying was being turned on were ignored** (17). Commit `a0a38b4`
+**C07 - Master orders placed while copying was being turned on were ignored** (17). Commit `921dbae`
 - Was: an order placed after the preview was ignored with only a log line.
 - Now: it is mirrored, like any order placed while copying is on. Orders you declined stay ignored. A Master fill in
   that time flags the group Out of Sync.
@@ -283,7 +283,7 @@ items in the [specification](docs/spec.md#changes-from-v5).
 - Tests: `Order_PlacedWhileEnablingIsMirrored`, `Order_DeclinedOrdersStayIgnoredWhenOneIsPlacedWhileEnabling`,
   `Order_MasterFillsWhileEnablingIsFlagged`.
 
-**C08 - Auto-Correct undid Followers that filled before the Master** (18). Commit `463fa89`
+**C08 - Auto-Correct undid Followers that filled before the Master** (18). Commit `b91eb5f`
 - Was: a Follower whose entry filled first was sold as a stray. With Correct missed entries on, one whose exit filled
   first was bought back in.
 - Now: an early entry is left alone while the Master's order still works. An early exit is flagged, never bought back.
@@ -292,7 +292,7 @@ items in the [specification](docs/spec.md#changes-from-v5).
   `Auto_FollowerExitFillsFirstIsNotReentered`.
 - Watch: while the Master's entry rests, other faults on that Follower and instrument are not corrected either.
 
-**C09 - Auto-Correct flattened while the copier's own exit was live** (19). Commits `770d81a`, `2f1f511`
+**C09 - Auto-Correct flattened while the copier's own exit was live** (19). Commits `c2e2a46`, `1b4f358`
 - Was: if that exit filled too, the Follower was reversed.
 - Now: the exit is cancelled and confirmed first. If it fills meanwhile, nothing is sold until the next check. Held
   exits wait while a market order is working and go out about 250 ms after it ends.
@@ -301,7 +301,7 @@ items in the [specification](docs/spec.md#changes-from-v5).
 - Tests: `Auto_CancelsManagedExitBeforeFlattening`, `Auto_DoesNotSellTwiceIfExitFillsDuringCancel`,
   `Auto_PartFillDuringCancelDoesNotUseUpAnAttempt`, `Auto_ExitReturnsWhenPositionArrivesBeforeTheFill`.
 
-**C10 - Reversing a Follower left its old stop and target working** (20). Commit `59bd424`
+**C10 - Reversing a Follower left its old stop and target working** (20). Commit `498c57f`
 - Was: RESET and Auto-Correct dealt with a Follower's exit orders only when taking it flat. When turning a long into a
   short, the old sell stop stayed and could fill later, making the short too large.
 - Now: a reversal is treated like a flatten. RESET asks about those orders, and Auto-Correct cancels them first.
@@ -311,13 +311,13 @@ items in the [specification](docs/spec.md#changes-from-v5).
 
 ### Other changes
 
-- `ad22f96` An error while enabling no longer leaves the group's accounts locked. Test:
+- `df16c3f` An error while enabling no longer leaves the group's accounts locked. Test:
   `Enable_ErrorInPromptReleasesAccounts`. README warns never to run V5 on the same accounts.
-- `dd5d86a` Cleanup after review, no change in behavior. Sim test checklist added.
-- `cebe85e`, `8c20b0a` Simulator can reject changes and delay positions, and runs 24 tests at once.
-- `c41c6dc`, `1c77249` Automated tests against a simulated NinjaTrader.
-- `fdf152c` V5 engine ported, with a daily log file and a temporary Sim-only test window.
+- `21707e3` Cleanup after review, no change in behavior. Sim test checklist added.
+- `cf38a11`, `22d6c20` Simulator can reject changes and delay positions, and runs 24 tests at once.
+- `4961c10`, `2952982` Automated tests against a simulated NinjaTrader.
+- `41cf99c` V5 engine ported, with a daily log file and a temporary Sim-only test window.
 
 ## 0.1.1 - 2026-12-27 - load test
 
-- `c0a2733` Minimal add-on that adds the menu item, to learn how NinjaTrader loads and updates the DLL.
+- `59a0bd6` Minimal add-on that adds the menu item, to learn how NinjaTrader loads and updates the DLL.
