@@ -130,6 +130,15 @@ Keep NinjaTrader's Accounts tab in view to compare.
 
 ## Results
 
+**0.5.0, 2026-12-29.** Checked against the copier's log and NinjaTrader's own log. D5 to D8 are still to do.
+
+| Steps | Result |
+|---|---|
+| D1 | Passed, as reported by the tester |
+| D2 | Passed for connected accounts. Live accounts had no trades, so their P&L was 0. A disconnected account was not looked at |
+| D3 | Passed. 4 sent, 4 filled, 0 failed, slippage 0 ticks over 4 fills. Copy delay 154 ms, and 153 ms worked out from the log's times |
+| D4 | Passed. Trades for M, F1 and F2 (12, 16, 11) equal a separate count from NinjaTrader's executions. Results after commission equalled realized P&L earlier the same day |
+
 **0.2.0, 2026-12-27 and 28.** Checked against the copier's log and NinjaTrader's own log.
 
 | Steps | Result |
