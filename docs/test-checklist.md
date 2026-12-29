@@ -159,7 +159,14 @@ in 0.2.3 is covered only by its automated test.
 | R1 | Passed: F1's long 1 was flattened by RESET. The preview is as seen by the user |
 | A1 | Passed: F1's stray long 1 was flattened about 6 s after it filled |
 
-**Open:** nothing in this round. The misleading question found in W10 is not fixed.
+**Open:** nothing in this round. The misleading question found in W10 is fixed in 0.3.1.
+
+**0.3.1.** Installed 2026-12-28. Only the steps C17 touches were repeated.
+
+| Steps | Result |
+|---|---|
+| W6 | Passed: closing the window while copying still asked, and Keep open kept it. As seen by the user |
+| W10 | Passed: NinjaTrader closed with no question from the copier (as seen by the user), and the logs show copying stopped as the add-on closed |
 
 ## Watched in live use
 

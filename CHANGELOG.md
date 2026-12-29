@@ -10,7 +10,7 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
-## 0.3.1 - 2026-12-28 - found in Sim test W10 (Sim check: open)
+## 0.3.1 - 2026-12-28 - found in Sim test W10 (Sim check: W6 and W10 passed)
 
 **C17 - No question while NinjaTrader is closing**. Commit `0ad3d69`. Branch `feat/copier-window`
 - Was: closing NinjaTrader with the copier window open while copying asked "Copying stays ON after this window closes".
