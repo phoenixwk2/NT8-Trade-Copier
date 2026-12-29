@@ -19,6 +19,9 @@ switch, which adds detail and shows the log live. Logs contain account names, so
 > twice. The add-on refuses to start while V5 has working orders on a group's accounts, but it cannot see a V5 that is
 > loaded and idle, and V5 does not check for the add-on at all.
 
+> **In Order Mode, place a target or stop only once the Master is in the position, or use an ATM.** An exit placed while
+> the Master is flat is copied as an entry. A Follower that misses the real entry can then end up the wrong way round.
+
 ## Build
 
 Create `src/TradeCopier.local.props`, which git ignores, with the folder NinjaTrader is installed in:

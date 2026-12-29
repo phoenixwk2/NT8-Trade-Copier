@@ -128,7 +128,26 @@ Keep NinjaTrader's Accounts tab in view to compare.
 | D7 | Click a row in the status strip, then Logging, then Dashboard | Copy Groups with that group, the log, and up-to-date figures again |
 | D8 | Trade on a chart with the Dashboard open | No lag in the chart |
 
+## Acceptance on 0.5.0
+
+The gaps left by the earlier rounds. Everything else in the acceptance checklist rests on the results below. Unless a step
+says otherwise: ATM strategy None on M, multiplier off, max position 10, Auto-Correct off, all accounts flat.
+
+| # | Do | Expect |
+|---|---|---|
+| S1 | Execution Mode, multiplier 2. M buys 1, buys 1, sells 1, sells 2, buys 1 | Followers long 2, long 4, long 2, short 2, flat, one order each time. In sync, nothing failed |
+| S2 | Execution Mode, max position 1, copying off. F1 sells 2 by hand. Copying on, Yes at the prompt. M buys 2, then sells 2 | Prompt lists F1. After the buy: F2 long 1, F1 BLOCKED and still short 2, OUT OF SYNC. After the sell: both flat |
+| S3 | Execution Mode, Auto-Correct and Correct missed entries on, check every 3, settle 1, max attempts 2, cooldown 10. Risk template on F1 that allows 1 contract. M buys 2. Afterwards M goes flat and the template is removed | F1's order rejected, F2 long 2, OUT OF SYNC. Auto-Correct tries twice, then gives up. Note what NinjaTrader shows for an error |
+| S4 | Order Mode. M places a buy limit, stop market, stop limit and MIT away from the market, drags one, cancels all. Then an ATM entry whose stop trails by itself | Followers have the same orders, follow the drag and cancel. Their stops end at the price of M's |
+| S5 | Copying off. V5 in Order Mode copies a limit far from the market from M to F1. Turn V5 off, turn copying on. Then cancel both orders and remove V5 | Refused, naming F1 |
+| S6 | Live accounts flat with no orders. Execution Mode, M long 1. Internet off, then on. M buys 1, then goes flat | Warning and OUT OF SYNC. No order while disconnecting or reconnecting. Then each fill is copied once |
+
 ## Results
+
+**0.5.0, acceptance.** Under way.
+
+Accepted from earlier rounds, by the user's decision of 2026-12-29. Recorded on Sim only for 0.2.0, but covered by automated
+tests on the current build: E7, O5 to O8, R3 to R5 and A2 to A4. S2 repeats R3's prompt.
 
 **0.5.0, 2026-12-29.** Checked against the copier's log and NinjaTrader's own log.
 
@@ -236,5 +255,8 @@ NinjaTrader and the broker treat a part-filled order is not confirmed. The first
 - **O11, a Follower's order part-fills.** After moving or resizing the Master's order, check in the Orders tab that the
   Follower's order followed and was not rejected. Note the order state shown.
 - **O12, copying is turned on and a part-filled Master entry is adopted.** Check that each Follower ends equal to M.
-- If either is wrong, check every account's position and working orders, fix them by hand or with RESET, and keep that
+- **A Follower disconnects on its own.** The Sim accounts share one connection, so this could not be tested. Check that the
+  window shows it as not connected and, in Execution Mode, that it is skipped, flagged and caught up by the next Master
+  fill after it returns.
+- If any of these is wrong, check every account's position and working orders, fix them by hand or with RESET, and keep that
   day's copier log and NinjaTrader log.
