@@ -28,6 +28,7 @@ The log is saved in `Documents\NinjaTrader 8\TradeCopier\logs`. It contains acco
 | E5 | Multiplier 2, then M buys 1 and goes flat | Followers long 2, then flat |
 | E6 | Max position 1, then M buys 2 and goes flat | Followers long 1, then flat |
 | E7 | Copying off, M buys 1 | Followers unchanged |
+| E8 | In Order Mode, with a limit working: copying off, switch to Execution Mode, copying on. Try Cancel, then No, then Yes | Asked about the copies each time. Cancel leaves copying off. No leaves them working, OUT OF SYNC. Yes cancels them, and M's own limit keeps working (C14) |
 
 ## Order Mode
 

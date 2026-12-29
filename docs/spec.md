@@ -88,6 +88,8 @@ Faults in V5 that the add-on fixes. The [change log](../CHANGELOG.md) has the de
     orders. (C11)
 22. **A Master exit made while copying is being turned on**, or during a RESET, is never copied as an entry. (C12)
 23. **A Follower entry that fills after the Master is already out** is closed at market (Order Mode). (C13)
+24. **Turning on Execution Mode** while Order Mode's copies are still working asks whether to cancel them, leave them or
+    leave copying off. (C14)
 
 Two V5 details that are easy to lose in the port:
 

@@ -10,6 +10,21 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`.
 
+## 0.2.4 - 2026-12-28 - found in Sim test C3 (Sim check: not done yet)
+
+**C14 - Execution Mode could be turned on over Order Mode's working copies without a word** (24). Commit `c6b726e`
+- Was: only Order Mode looked for copies left working. Turning on Execution Mode said nothing, so a copy could fill on
+  top of the market order sent for the same Master fill, and a Follower ended bigger than the Master. V5 did the same.
+  Seen on Sim in C3, where copying was on in Execution Mode for a moment after a restart. Nothing filled then.
+- Now: the copies are listed and the user chooses: cancel them, leave them working (flagged OUT OF SYNC), or leave
+  copying off. Only the copier's own Order Mode copies are listed. The shutdown warning now says that Order Mode is
+  what re-links them.
+- Code: `AskAboutOrderModeCopies` and `RunEnable` in `CopyEngine.Enable.cs`, `FlagUnmanagedOrders` in
+  `CopyEngine.Adoption.cs`. Branch `feat/exec-leftover-warning`.
+- Tests: `Exec_LeftoverCopiesCancelledAtEnable`, `Exec_LeftoverCopiesLeftWorkingAreFlagged`,
+  `Exec_LeftoverPromptCancelLeavesCopyingOff`.
+- Watch: if a copy fills while it is being cancelled, the Follower is flagged out of sync, not corrected at once.
+
 ## 0.2.3 - 2026-12-28 - found in the pre-merge review (short Sim check: see the test checklist)
 
 **C12, continued - An ignored order's fills could turn a later exit into an entry** (22). Commit `a5f30f6`
