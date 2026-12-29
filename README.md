@@ -14,6 +14,7 @@
   <a href="docs/guide.md">User guide</a> ·
   <a href="#before-you-trade">Safety</a> ·
   <a href="docs/development.md">Development</a> ·
+  <a href="DISCLAIMER.md">Disclaimer</a> ·
   <a href="CHANGELOG.md">Change log</a>
 </p>
 
@@ -107,8 +108,8 @@ then changed have only been tested in the simulation ([what to watch](docs/test-
 ## Disclaimer
 
 Trading futures and other leveraged products can lose more than you put in. This software is provided as is, without
-warranty of any kind. You are responsible for every order it sends, and for whether your broker or evaluation firm allows
-trade copying. It is not affiliated with or endorsed by NinjaTrader.
+warranty of any kind, and you are responsible for every order it sends. Read the [full disclaimer](DISCLAIMER.md) before
+using it.
 
 ## License
 
