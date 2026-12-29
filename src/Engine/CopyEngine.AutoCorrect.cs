@@ -39,7 +39,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         {
             if (terminated || !isCopyEnabled || !AutoCorrect) return;
             if (Interlocked.Exchange(ref autoCheckQueued, 1) == 0)
-                Enqueue(RunAutoCorrect);
+                Enqueue("Auto-Correct check", RunAutoCorrect);
         }
 
         // No locks held on entry. Working orders on follower f / instrument inst that would REVERSE a position of the
@@ -101,8 +101,10 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return list;
         }
 
-        private void ResetAutoSeen()
+        // Mismatches are counted from the start again next time
+        private void SkipAutoCorrect(string why)
         {
+            if (log.DebugOn) LogDebug("Auto-Correct check skipped: " + why);
             foreach (AutoState a in autoStates.Values)
                 a.Seen = 0;
         }
@@ -121,27 +123,27 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (masterAccount == null || masterAccount.Connection == null
                 || masterAccount.Connection.Status != ConnectionStatus.Connected)
             {
-                ResetAutoSeen();
+                SkipAutoCorrect("the Master is not connected");
                 return;
             }
 
             double sinceFill = (DateTime.UtcNow - new DateTime(Interlocked.Read(ref lastMasterFillTicks), DateTimeKind.Utc)).TotalSeconds;
             if (sinceFill < AutoCorrectSettleSec)
             {
-                ResetAutoSeen();
+                SkipAutoCorrect("the Master filled less than the settle time ago");
                 return;
             }
 
             if (HasWorkingCopierOrders())
             {
-                ResetAutoSeen();
+                SkipAutoCorrect("copier orders are still working");
                 return;
             }
 
             MasterSnapshot snap = ReadMasterSnapshot();
             if (!snap.Stable)
             {
-                ResetAutoSeen();
+                SkipAutoCorrect("the Master kept filling");
                 return;
             }
 
@@ -226,6 +228,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                     if (entryBusy.Contains(key))
                     {
+                        if (log.DebugOn)
+                            LogDebug("Auto-Correct: " + f.Name + " " + kv.Key + " is " + FormatPos(cur) + ", target " + FormatPos(target)
+                                + " - an entry is still on its way");
                         st.Seen = 0;
                         continue;
                     }
@@ -241,6 +246,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                         st.Cur = cur;
                         st.Target = target;
                     }
+                    if (log.DebugOn)
+                        LogDebug("Auto-Correct: " + f.Name + " " + kv.Key + " is " + FormatPos(cur) + ", target " + FormatPos(target)
+                            + ", seen " + st.Seen + " time(s), attempts " + st.Attempts + (st.GaveUp ? ", gave up" : string.Empty));
                     if (st.Seen < 2) continue;
 
                     string kind;
@@ -277,7 +285,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                         {
                             st.Alerted = true;
                             outOfSyncPos = true;
-                            Log("AUTO-CORRECT: " + f.Name + " " + kv.Key + " is " + FormatPos(cur) + ", master target "
+                            LogWarning("AUTO-CORRECT: " + f.Name + " " + kv.Key + " is " + FormatPos(cur) + ", master target "
                                 + FormatPos(target) + " - " + kind + " NOT corrected (alert only)");
                             UpdateStatusAsync();
                         }
@@ -290,7 +298,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     {
                         st.GaveUp = true;
                         outOfSyncPos = true;
-                        Log("WARNING: AUTO-CORRECT gave up on " + f.Name + " " + kv.Key + " after " + st.Attempts
+                        LogWarning("WARNING: AUTO-CORRECT gave up on " + f.Name + " " + kv.Key + " after " + st.Attempts
                             + " attempt(s): " + FormatPos(cur) + " vs target " + FormatPos(target) + ". Fix it manually or RESET.");
                         UpdateStatusAsync();
                         continue;
@@ -328,7 +336,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     {
                         Interlocked.Increment(ref ordersFailed);
                         outOfSync = true;
-                        Log("AUTO-CORRECT: " + blocked + " Its exit orders are left working.");
+                        LogWarning("AUTO-CORRECT: " + blocked + " Its exit orders are left working.");
                         UpdateStatusAsync();
                         continue;
                     }
@@ -358,7 +366,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     if (!cancelled)
                     {
                         outOfSync = true;
-                        Log("AUTO-CORRECT: leftover orders on " + a.Follower.Name + " could not be cancelled - NOT correcting");
+                        LogWarning("AUTO-CORRECT: leftover orders on " + a.Follower.Name + " could not be cancelled - NOT correcting");
                         UpdateStatusAsync();
                         continue;
                     }

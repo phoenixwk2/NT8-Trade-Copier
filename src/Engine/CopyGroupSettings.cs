@@ -71,6 +71,15 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return c;
         }
 
+        /// <summary>One line for the log.</summary>
+        public string Describe()
+        {
+            return string.Format(CultureInfo.InvariantCulture,
+                "mode {0}, multiplier {1}, max position {2}, modify throttle {3} ms, Auto-Correct {4}, correct missed entries {5}, interval {6} s, settle {7} s, max attempts {8}, cooldown {9} s",
+                Mode, UseQuantityMultiplier ? QuantityMultiplier.ToString(CultureInfo.InvariantCulture) : "off", MaxPositionPerAccount, ModifyThrottleMs,
+                AutoCorrect ? "on" : "off", CorrectMissedEntries ? "on" : "off", AutoCorrectIntervalSec, AutoCorrectSettleSec, AutoCorrectMaxAttempts, AutoCorrectCooldownSec);
+        }
+
         /// <summary>False if Order Mode would have to copy part of a contract.</summary>
         public bool MultiplierFitsMode
         {

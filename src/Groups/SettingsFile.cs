@@ -15,6 +15,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private readonly string path;
         private bool unreadable;
 
+        /// <summary>Days to keep log files, for all groups. Written by Save.</summary>
+        public int KeepLogDays = FileLog.DefaultKeepDays;
+
         public SettingsFile(string path)
         {
             this.path = path;
@@ -32,11 +35,14 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (root.Name != "TradeCopier") throw new FormatException("not a Trade Copier settings file");
                 int version = Read(root, "version", Version);
                 if (version != Version) throw new FormatException("written by a different version (" + version + ")");
-                return root.Elements("CopyGroup").Select(ReadGroup).ToList();
+                List<CopyGroupSettings> groups = root.Elements("CopyGroup").Select(ReadGroup).ToList();
+                KeepLogDays = ReadKeepLogDays(root);
+                return groups;
             }
             catch (Exception exc)
             {
                 unreadable = true;
+                KeepLogDays = (int)FileLog.KeepDaysLimit.Max;
                 problem = "The saved Copy Groups could not be read: " + exc.Message
                     + " The file has not been changed. If you save now, a copy of it is kept next to it.";
                 return new List<CopyGroupSettings>();
@@ -53,12 +59,21 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             // Written beside the old file and then swapped, so a crash cannot leave half a file
             string temp = path + ".tmp";
-            new XDocument(new XElement("TradeCopier", new XAttribute("version", Version), groups.Select(WriteGroup))).Save(temp);
+            new XDocument(new XElement("TradeCopier", new XAttribute("version", Version), new XAttribute("keepLogDays", KeepLogDays), groups.Select(WriteGroup))).Save(temp);
             if (File.Exists(path))
                 File.Replace(temp, path, null);
             else
                 File.Move(temp, path);
             unreadable = false;
+        }
+
+        // Nothing here changes what is traded, so a bad value does not fail the file. When in doubt, logs are kept.
+        private static int ReadKeepLogDays(XElement root)
+        {
+            int days;
+            try { days = Read(root, "keepLogDays", FileLog.DefaultKeepDays); }
+            catch (FormatException) { days = 0; }
+            return FileLog.KeepDaysLimit.Check(days) == null ? days : (int)FileLog.KeepDaysLimit.Max;
         }
 
         private static XElement WriteGroup(CopyGroupSettings s)

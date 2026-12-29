@@ -17,6 +17,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private readonly SettingsFile file;
         private readonly FileLog log;
         private bool disposed;
+        private bool logDaysUnsaved;    // in use, but not in the file
 
         /// <summary>Raised on the calling thread when a group was added, removed or saved. Handlers must only post.</summary>
         public event Action Changed;
@@ -24,19 +25,21 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         /// <summary>Why the saved groups could not be read, or null. Cleared by the next successful save.</summary>
         public string LoadProblem { get; private set; }
 
-        public string LogFolder { get { return log.Folder; } }
+        public FileLog Log { get { return log; } }
 
         public CopyGroups(string folder, string version)
         {
-            log = new FileLog(Path.Combine(folder, "logs"));
-            log.Write("Trade Copier " + version + " started");
             file = new SettingsFile(Path.Combine(folder, "settings.xml"));
-
             string problem;
-            foreach (CopyGroupSettings s in file.Load(out problem))
-                engines.Add(new CopyEngine(s, log.Write));
+            List<CopyGroupSettings> saved = file.Load(out problem);
+
+            log = new FileLog(Path.Combine(folder, "logs"), file.KeepLogDays);
+            log.Write(LogKind.Info, "Trade Copier " + version + " started, log files are kept for " + file.KeepLogDays + " day(s)");
+            foreach (CopyGroupSettings s in saved)
+                engines.Add(new CopyEngine(s, log));
             LoadProblem = problem;
-            log.Write(problem != null ? "WARNING: " + problem : engines.Count + " Copy Group(s) loaded");
+            if (problem != null) LogWarning(problem);
+            else log.Write(LogKind.Info, engines.Count + " Copy Group(s) loaded");
         }
 
         public List<CopyEngine> Engines
@@ -54,7 +57,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 HashSet<string> names = new HashSet<string>(engines.Select(e => e.GetSettings().Name), StringComparer.OrdinalIgnoreCase);
                 int n = 1;
                 while (names.Contains("Copy Group " + n)) n++;
-                added = new CopyEngine(new CopyGroupSettings { Name = "Copy Group " + n }, log.Write);
+                added = new CopyEngine(new CopyGroupSettings { Name = "Copy Group " + n }, log);
                 engines.Add(added);
                 problem = WriteFile();
             }
@@ -80,7 +83,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 if (!engines.Contains(engine) || !engine.TrySetSettings(s))
                     return "The group is in use or was removed, so nothing was saved.";
                 applied = true;
-                log.Write("[" + s.Name + "] Settings saved");
+                log.Write(LogKind.Info, "[" + s.Name + "] Settings saved");
                 problem = WriteFile();
             }
             RaiseChanged();
@@ -97,7 +100,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     return "The group is in use, or orders it sent are still working. Wait for them to finish, then try again.";
                 engines.Remove(engine);
                 resetTimes.Remove(engine);
-                log.Write("[" + engine.GetSettings().Name + "] Copy Group removed");
+                log.Write(LogKind.Info, "[" + engine.GetSettings().Name + "] Copy Group removed");
                 problem = WriteFile();
             }
             RaiseChanged();
@@ -131,12 +134,36 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         }
 
         // The window does not offer such accounts, but the file can be edited by hand
-        private static bool IsAllowed(CopyEngine engine, ICopyPrompts prompts)
+        private bool IsAllowed(CopyEngine engine, ICopyPrompts prompts)
         {
             List<string> refused = AccountDirectory.NotAllowed(engine.GetSettings());
             if (refused.Count == 0) return true;
-            prompts.Warn("Only simulation accounts can be used for now. Remove from the group: " + string.Join(", ", refused) + ".");
+            string text = "Only simulation accounts can be used for now. Remove from the group: " + string.Join(", ", refused) + ".";
+            LogWarning("[" + engine.GetSettings().Name + "] " + text);
+            prompts.Warn(text);
             return false;
+        }
+
+        /// <summary>Counts from the next time old files are deleted. Also saved, unless that returns a problem.</summary>
+        public string SetKeepLogDays(int days)
+        {
+            string invalid = FileLog.KeepDaysLimit.Check(days);
+            if (invalid != null) return invalid;
+            lock (gate)
+            {
+                if (disposed) return null;      // the groups are gone from memory: writing now would erase them from the file
+                if (days == file.KeepLogDays && !logDaysUnsaved) return null;
+                if (days != file.KeepLogDays) log.Write(LogKind.Info, "Log files are now kept for " + days + " day(s)");
+                file.KeepLogDays = log.KeepDays = days;
+                logDaysUnsaved = true;
+                // Writing now would replace the unreadable file, which only a change to the groups should do
+                return LoadProblem != null ? "Not saved while the saved Copy Groups cannot be read." : WriteFile();
+            }
+        }
+
+        private void LogWarning(string text)
+        {
+            log.Write(LogKind.Warning, "WARNING: " + text);
         }
 
         // Inside gate
@@ -146,12 +173,13 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             {
                 file.Save(engines.Select(e => e.GetSettings()));
                 LoadProblem = null;
+                logDaysUnsaved = false;
                 return null;
             }
             catch (Exception exc)
             {
                 string problem = "The change is in use now but could not be written to disk, so it will be lost when NinjaTrader closes: " + exc.Message;
-                log.Write("WARNING: " + problem);
+                LogWarning(problem);
                 return problem;
             }
         }

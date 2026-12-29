@@ -301,9 +301,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             if (orders.Count == 0) return;
 
             outOfSync = true;
-            Log("WARNING: " + orders.Count + " " + what);
+            LogWarning("WARNING: " + orders.Count + " " + what);
             foreach (string line in LeftoverLines(orders))
-                Log(line);
+                LogWarning(line);
         }
 
         // Worker thread, right after copying is enabled (inside RunEnable). Orphans left working, re-links, adoptions.
@@ -366,7 +366,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     catch (Exception exc)
                     {
                         outOfSync = true;
-                        Log("ERROR " + kv.Key.Name + ": could not cancel order(s): " + exc.Message);
+                        LogError("ERROR " + kv.Key.Name + ": could not cancel order(s): " + exc.Message);
                     }
                 }
 
@@ -395,7 +395,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 {
                     allDone = false;
                     outOfSync = true;
-                    Log("WARNING: " + label + " cancel NOT confirmed on " + lo.Account.Name + " (state " + st + "): "
+                    LogWarning("WARNING: " + label + " cancel NOT confirmed on " + lo.Account.Name + " (state " + st + "): "
                         + DescribeOrder(lo.Order) + " - cancel it in the Orders tab");
                 }
             }
@@ -423,7 +423,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
 
             if (live > 0)
-                Log("WARNING: copier stopped. " + live + " follower working order(s) on " + accts.Count
+                LogWarning("WARNING: copier stopped. " + live + " follower working order(s) on " + accts.Count
                     + " account(s) remain ACTIVE and are UNMANAGED - check the Orders tab and cancel them if not wanted. "
                     + "Turning copying on in Order Mode offers to re-link them.");
             if (held > 0)

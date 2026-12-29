@@ -10,7 +10,7 @@ using NinjaTrader.NinjaScript.AddOns.TradeCopier;
 namespace TradeCopier.Tests
 {
     /// <summary>One test's own market, accounts and engine. Names are unique, so tests can run side by side.</summary>
-    internal sealed class Bench : IDisposable, ICopyPrompts
+    internal sealed class Bench : IDisposable, ICopyPrompts, ICopyLog
     {
         private static int next;
         private readonly string id = "T" + Interlocked.Increment(ref next) + "-";
@@ -32,6 +32,8 @@ namespace TradeCopier.Tests
         public readonly List<string> Warnings = new List<string>();
         public readonly List<string> Infos = new List<string>();
         private readonly List<string> log = new List<string>();
+        private readonly List<string> debugLog = new List<string>();
+        private readonly List<string> alerts = new List<string>();      // warnings and errors
 
         public Bench(int followers = 2)
         {
@@ -53,15 +55,25 @@ namespace TradeCopier.Tests
 
         public CopyEngine NewEngine(CopyGroupSettings s)
         {
-            CopyEngine e = new CopyEngine(s, line =>
-            {
-                lock (log) log.Add(line);
-                Action<string> h = OnLog;
-                if (h != null) h(line);
-            });
+            CopyEngine e = new CopyEngine(s, this);
             LockRule.Locks[Private(e, "syncLock")] = true;
             engines.Add(e);
             return e;
+        }
+
+        // Debug is on unless a test turns it off, so that every test also proves the debug lines harmless
+        public volatile bool DebugOn = true;
+        bool ICopyLog.DebugOn { get { return DebugOn; } }
+        void ICopyLog.Write(LogKind kind, string line)
+        {
+            lock (log)
+            {
+                if (kind == LogKind.Debug) { debugLog.Add(line); return; }
+                log.Add(line);
+                alerts.AddRange(kind == LogKind.Info ? new string[0] : new[] { kind + " " + line });
+            }
+            Action<string> h = OnLog;
+            if (h != null) h(line);
         }
 
         /// <summary>Creates the engine from Settings on first use and turns copying on.</summary>
@@ -147,6 +159,8 @@ namespace TradeCopier.Tests
         }
 
         public string Log { get { lock (log) return string.Join("\n", log); } }
+        public string DebugLog { get { lock (log) return string.Join("\n", debugLog); } }
+        public List<string> Alerts { get { lock (log) return alerts.ToList(); } }
         public bool OutOfSync { get { return Engine.GetStatus().OutOfSync; } }
 
         public void True(bool ok, string what) { if (!ok) throw new Exception(what + "\n--- log ---\n" + Log + "\n--- orders ---\n" + string.Join("\n", F.Concat(new[] { M }).SelectMany(a => a.AllOrders))); }

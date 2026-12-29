@@ -10,6 +10,42 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
+## 0.4.1 - 2026-12-29 - found in the code review of 0.4.0 (installed 2026-12-29; C20 is proven by its automated test only)
+
+**C20 - Closing the add-on could erase the saved Copy Groups**. Commit `519dc3a`. Branch `feat/logging`
+- Was: only in 0.4.0. If the add-on closed while a new number of days was typed in the Logging tab but not yet in use, or
+  could not be saved before, `settings.xml` was written without any groups. The groups are let go before the window closes.
+- Now: nothing is written once the add-on is closing. A number still being typed at that moment is not saved.
+- Code: `SetKeepLogDays` in `src/Groups/CopyGroups.cs`. Tests: `Groups_LogDaysAfterClosingKeepTheSavedGroups`.
+- Watch: compiling NinjaScript does not close the add-on in NinjaTrader 8.1.9.1, as first suspected, so what could set this off
+  there is not known. The groups must still be there after every restart.
+
+## 0.4.0 - 2026-12-29 - build step 4, logging (Sim check: L1 to L8, passed 2026-12-29)
+
+Branch `feat/logging`. How orders are copied is unchanged.
+
+**C18 - Logging in full**. Commit `79bbba8`
+- Was: one file per day, kept for ever, with no size limit and no debug detail. The window could only open the folder.
+- Now: a Logging tab with a debug switch, the number of days to keep log files, and the live log while debug is on. Debug
+  can be switched while copying and is off at every start. It adds each order event, why a copy was or was not sent, and
+  how long jobs waited and took. A file holds 10 MB at most, then `-2`, `-3` and so on follow.
+- Log files older than 30 days (1 to 365) are deleted at the first line of a run and of each day. Only names the add-on
+  gives its own files are deleted. If the settings file cannot be read, 365 days is used.
+- Warnings and errors also go to NinjaTrader's Log tab, starting with "Trade Copier".
+- Turning on a group with an account that is not a simulation account (C16) is now logged too. It only gave a message.
+- `settings.xml` has a new value, `keepLogDays`. Version 0.3.1 ignores it, and drops it at its next save.
+- Code: `src/FileLog.cs`, `src/Engine/ICopyLog.cs`, `src/Window/LoggingTab.cs`, `src/Groups`, and log calls in
+  `src/Engine`. Tests: `FileLog_*`, `Log_*`, `File_DaysToKeepLogsSurvive`, `Groups_LogDays*`, `View_LiveLog*`,
+  `View_DaysToKeepLogsCountWhenDoneTyping`. The engine tests now run with debug on.
+- Watch: whether NinjaTrader shows anything more than a line in the Log tab for an error. Its code for this cannot be read.
+  An order that stays stuck gives a warning at every Auto-Correct check, so it now repeats in the Log tab too.
+
+**C19 - Some answers to questions were not logged** (25). Commit `bbed27a`
+- Was: turning copying on although Followers did not match, cancelling orders before a RESET, and the answers when closing
+  the window left no line saying what was chosen. V5 had the same gap in the first two.
+- Now: the window logs every question's title and the button that was clicked. Debug adds the question's text.
+- Code: `Ask` in `src/Window/CopierView.cs`. Tests: `View_AnswersAreLogged`.
+
 ## 0.3.1 - 2026-12-28 - found in Sim test W10 (Sim check: W6 and W10 passed)
 
 **C17 - No question while NinjaTrader is closing**. Commit `0ad3d69`. Branch `feat/copier-window`
@@ -40,7 +76,7 @@ that change undone.
   being unticked: now it is read once. Tests: `View_FailedDiskWriteCanBeSavedAgain`, `File_RepeatedFollowerIsReadOnce`.
 - Code: `src/Groups`, `src/Window`, `src/TradeCopierAddOn.cs`. Tests: `File_*`, `Groups_*`, `View_*`.
 - Watch: the title bar, workspaces and closing with NinjaTrader are not covered by the automated tests, only by W1 to W12.
-- Gone until build step 4: the live log. "Open log folder" opens the files.
+- Gone until build step 4 (C18): the live log. "Open log folder" opens the files.
 
 **C16 - Accounts that are not simulation accounts are refused**. Commits `facee8e` and `6cfc8d7`
 - Was: the test window did not list them, and nothing else checked.

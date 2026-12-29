@@ -92,6 +92,7 @@ Faults in V5 that the add-on fixes. The [change log](../CHANGELOG.md) has the de
 23. **A Follower entry that fills after the Master is already out** is closed at market (Order Mode). (C13)
 24. **Turning on Execution Mode** while Order Mode's copies are still working asks whether to cancel them, leave them or
     leave copying off. (C14)
+25. **Answers to every question** are logged, by the button that was clicked. V5 left some out. (C19)
 
 Two V5 details that are easy to lose in the port:
 
@@ -108,7 +109,9 @@ Two V5 details that are easy to lose in the port:
 - **Copy Groups tab**: add, edit and remove groups, their Followers and their settings.
   - Edits count only after Save. A group with unsaved edits cannot be turned on or RESET, but can always be turned off.
   - Each Follower shows whether it is not connected or also in another group.
-- **Log panel**: live log, shown only in debug mode. Until then a link opens the log folder.
+- **Logging tab**: the debug switch, the number of days to keep log files, a link to the log folder, and the live log.
+  - The live log is shown only in debug mode, newest line at the bottom, and keeps the last 1,000 lines.
+  - The tab's name says when debug is on. Changes here need no Save.
 - There is no single switch for all groups.
 - The Dashboard tab stays hidden until it is built (build step 5).
 - Questions and warnings appear inside the window, so charts keep working while one is open.
@@ -162,9 +165,12 @@ returns, which one session does not have.
 
 - Daily files in the add-on's own folder under the NinjaTrader user folder.
 - **Normal:** orders, fills, warnings, errors and answers to prompts.
-- **Debug:** one global switch, off by default, that can be changed while copying. It adds order-event detail, decision
-  detail and timings.
-- Files are deleted after 30 days, which is adjustable. Each file has a size cap, after which a new one starts.
+- **Debug:** one global switch that can be changed while copying. It is off at every start and never saved. It adds
+  order-event detail, decision detail and timings.
+- Files are deleted after 30 days, adjustable from 1 to 365 and saved with the Copy Groups. This happens at the first line
+  of a run and of each day, so a mistyped number can still be corrected. Only the add-on's own log files are deleted.
+- If the saved number cannot be read, 365 is used, so that logs are kept.
+- Each file holds 10 MB at most. The day's next files end in `-2`, `-3` and so on.
 - A background thread writes the files, so logging never delays an order.
 - Warnings and errors also go to NinjaTrader's Log tab.
 - Log files contain account names, so they never go in the repository.

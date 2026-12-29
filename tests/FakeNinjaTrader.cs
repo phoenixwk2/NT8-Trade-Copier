@@ -22,6 +22,16 @@ namespace NinjaTrader.Core
     }
 }
 
+namespace NinjaTrader.NinjaScript
+{
+    public static class NinjaScript
+    {
+        /// <summary>What was sent to NinjaTrader's Log tab, by all tests.</summary>
+        public static readonly ConcurrentQueue<string> LogTab = new ConcurrentQueue<string>();
+        public static void Log(string text, NinjaTrader.Cbi.LogLevel level) { LogTab.Enqueue(level + " " + text); }
+    }
+}
+
 namespace NinjaTrader.Gui.Tools
 {
     public static class NTWindow
@@ -49,6 +59,7 @@ namespace NinjaTrader.Cbi
     public enum TimeInForce { Day, Gtc, Ioc, Opg, Gtd }
     public enum Provider { Simulator, Provider1 }
     public enum ErrorCode { NoError, OrderRejected }
+    public enum LogLevel { Alert, Information, Warning, Error }
     public class CustomOrder { }
 
     /// <summary>Fails the run if the engine reads or calls NinjaTrader while holding its bookkeeping lock.</summary>
