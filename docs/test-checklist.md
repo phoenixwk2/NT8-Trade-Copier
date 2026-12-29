@@ -194,6 +194,10 @@ in 0.2.3 is covered only by its automated test.
 | L7 | Passed. A dummy log file dated 2026-01-02 was gone after the restart. The files of December 27, 28 and 29 were still there |
 | L8 | Passed. A short trade with a target order, debug on: the user noticed no lag. No job waited longer than 8 ms or took longer than 38 ms |
 
+**0.4.1.** Installed 2026-12-29. With copying off, the user compiled a NinjaScript with the copier window open: the window
+stayed open and the add-on did not restart. The group and the days to keep were still saved. Because the add-on did not
+close, this did not exercise C20. It agrees with W11, which passed earlier with copying on.
+
 **Open:** none of L1 to L8. An error in the Log tab, as for a rejected order, is still to be seen.
 
 ## Watched in live use
