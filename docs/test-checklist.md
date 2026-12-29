@@ -187,12 +187,14 @@ in 0.2.3 is covered only by its automated test.
 |---|---|
 | L1 | Done by the user, who reported no problem. The log shows the start with debug off and 30 days |
 | L2 | Passed on the second run; the first had no bracket. With debug on, M's ATM entry reached both Followers, each with its own stop and target sharing one OCO id |
-| L3 | Passed. M's stop was moved 11 times with debug on, and all three stops ended at the same price. The reader's place and the copied lines are as seen by the user, who reported no problem |
+| L3 | Passed. M's stop was moved 11 times with debug on, and all three stops ended at the same price. The user saw the live log stay in place while new lines came in, and pasted the copied lines into Notepad |
 | L4 | Passed. Debug was turned off while copying and M's close was copied to both Followers. No DEBUG line follows the switch |
-| L5 | Passed. F1's copy was cancelled by hand, and one warning starting with "Trade Copier" is in NinjaTrader's log 1 ms later. Whether a box or sound came with it is not noted. This was a warning; an error, as for a rejected order, has not been seen yet |
+| L5 | Passed. F1's copy was cancelled by hand, and one warning starting with "Trade Copier" is in NinjaTrader's log 1 ms later. The user saw it there in yellow, with no box or sound. This was a warning; an error, as for a rejected order, has not been seen yet |
 | L6 | Passed. 60 days was saved and used after the restart, with no sign of debug being on. NinjaTrader closed without a question while copying was on |
+| L7 | Passed. A dummy log file dated 2026-01-02 was gone after the restart. The files of December 27, 28 and 29 were still there |
+| L8 | Passed. A short trade with a target order, debug on: the user noticed no lag. No job waited longer than 8 ms or took longer than 38 ms |
 
-**Open:** L7 and L8.
+**Open:** none of L1 to L8. An error in the Log tab, as for a rejected order, is still to be seen.
 
 ## Watched in live use
 

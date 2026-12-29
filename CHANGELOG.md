@@ -10,7 +10,7 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
-## 0.4.0 - 2026-12-29 - build step 4, logging (Sim check: L1 to L8, not run yet)
+## 0.4.0 - 2026-12-29 - build step 4, logging (Sim check: L1 to L8, passed 2026-12-29)
 
 Branch `feat/logging`. How orders are copied is unchanged.
 
