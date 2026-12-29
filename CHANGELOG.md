@@ -28,6 +28,7 @@ Branch `feat/dashboard`. Which orders are sent, and when, is unchanged.
   yet" and a SLIP line later.
 - Code: `UpdateGroup`, `LogTwinFill`, `LogTwinSlippage` in `src/Engine/CopyEngine.OrderMode.cs`. Tests: `Order_MarketFill*`.
 - Watch: only the log and the average change. If the Master's order is cancelled without a fill, nothing is compared.
+  Without C22, `Figures_OrderModeCountsOnlyMarketSlippage` of C21 fails too.
 
 **C23 - Dashboard tab**. Commit `cf6f8d6`
 - Now: the window opens on a Dashboard with the day's key figures and a table that switches between the accounts and their

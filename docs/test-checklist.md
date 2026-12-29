@@ -1,7 +1,7 @@
 # Sim test checklist
 
 Detailed steps for the [acceptance checklist](spec.md#acceptance-checklist). This version covers the engine,
-the window and logging, build steps 2 to 4. Steps for the Dashboard come with that step.
+the window, logging and the Dashboard, build steps 2 to 5.
 
 **Sim accounts only.** V5 must be off on every account used here. The automated tests in `tests/` cover the same cases
 against a simulated NinjaTrader. These steps check what a simulation cannot: how NinjaTrader itself behaves.
@@ -121,7 +121,7 @@ Keep NinjaTrader's Accounts tab in view to compare.
 |---|---|---|
 | D1 | Copying off. Open the copier window | It opens on the Dashboard. Every account is listed under its group, with positions and no targets. "Nothing is copying" |
 | D2 | Compare unrealized, realized and balance with the Accounts tab | The same figures, blank where NinjaTrader has none |
-| D3 | Execution Mode on. M buys 2, then sells 2 | Followers show "Long 2 of 2", then Flat. Orders go up by 2 per Follower twice over. Copy delay and slippage appear |
+| D3 | Execution Mode on. M buys 2, then sells 2 | Followers show "Long 2 of 2", then Flat. Filled goes up by one per Follower for each of M's fills. Copy delay and slippage appear |
 | D4 | Trading performance | One more trade for M and each Follower. The result matches the change in realized P&L, commission included |
 | D5 | Copying on, M long 1. F1 sells 1 by hand | F1 shows "Flat, target Long 1" in amber and the tile counts one less in sync. Back in line after RESET, and the order counts are not set to 0 |
 | D6 | Order Mode. M buys 1 at market with an ATM bracket | Slippage counts every Follower's market fill. Working orders show 2 for each account |
