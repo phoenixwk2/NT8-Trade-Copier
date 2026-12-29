@@ -23,7 +23,7 @@ NinjaTrader that must be checked on the Windows PC before code relies on them.
 
 ## Deliverable
 
-- One file, `TradeCopier.dll`, built in Visual Studio with C# on .NET Framework 4.8.
+- One file, `TradeCopier.dll`, C# on .NET Framework 4.8, built with `dotnet build`. See [development](development.md#build).
 - Opened from Control Center > New > Trade Copier. No chart is needed.
 - It runs inside the NinjaTrader process. It is not a separate program.
 
@@ -68,7 +68,7 @@ Sizing applies to every Follower in the group.
 6. **Missing accounts** block enabling. V5 warned and carried on without them.
 7. **Order tag.** Orders are tagged `TCA` instead of `TCv5`.
 8. **V5 on the same accounts.** Enabling is refused if any account in the group has working orders tagged `TCv5`. An
-   idle V5 that is switched on cannot be detected, so the README must say never to run both on the same accounts.
+   idle V5 that is switched on cannot be detected, so the README and the [user guide](guide.md) must say never to run both on the same accounts.
 9. **RESET on a group that is off** is refused if any of its accounts belongs to an active group. V5 had no such check;
    it follows from the one-active-group rule.
 10. **Logging** goes to the add-on's own files instead of the NinjaScript Output window. "Log to Output" and "Show
@@ -197,7 +197,7 @@ returns, which one session does not have.
 
 ## Project structure
 
-- One Visual Studio project, with the UI written in C# rather than XAML.
+- One C# project, with the UI written in C# rather than XAML.
 - V5's single file is split into a few files by responsibility. The engine knows nothing about the window.
 - The NinjaTrader folder is a build setting kept out of the repository. No personal paths and no NinjaTrader DLLs are
   committed.
@@ -208,7 +208,8 @@ All coding, building and testing happens on the Windows PC.
 
 1. **Load test.** A minimal add-on that only adds the menu item. **Verify** whether NinjaTrader finds it when the DLL is
    placed in `bin\Custom`, or whether it needs importing; which NinjaTrader DLLs it must reference; and what updating the
-   DLL requires, including whether NinjaTrader must be restarted. Record the answers in the README.
+   DLL requires, including whether NinjaTrader must be restarted. The answers are in
+   [development](development.md#how-ninjatrader-loads-the-add-on).
 2. **Engine**, ported with Execution Mode, Order Mode, RESET and Auto-Correct.
 3. **Window**: status strip, Copy Groups tab, saved settings.
 4. **Logging** in full, including debug mode and retention. Basic file logging comes with the engine.

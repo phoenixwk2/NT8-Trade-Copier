@@ -44,6 +44,9 @@ NinjaTrader*.dll
 *.heif
 *.svg
 *.ico
+# The documentation's own images are published
+!docs/images/*.png
+!docs/images/*.svg
 # Design files
 *.psd
 *.ai

@@ -40,6 +40,14 @@ _Avoid_: Child order, mirrored order
 The state of an exit **Twin** that is not yet submitted because its **Follower** has no position to exit.
 _Avoid_: Pending, queued
 
+**Adopt**:
+To start copying a **Master** order that was already working when copying was turned on.
+_Avoid_: Import, pick up
+
+**Re-link**:
+To take a **Follower**'s still-working copy under management again instead of placing a new one.
+_Avoid_: Reconnect, re-attach
+
 **Orphan**:
 A working **Follower** order created by the copier that matches no working **Master** order.
 _Avoid_: Stale order, leftover
