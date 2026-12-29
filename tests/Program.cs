@@ -23,6 +23,11 @@ namespace TradeCopier.Tests
                 ViewTests.Render(args[1]);
                 return 0;
             }
+            if (args.Length == 2 && args[0] == "screenshots")
+            {
+                ViewTests.DocScreenshots(args[1]);
+                return 0;
+            }
 
             ThreadPool.SetMinThreads(32, 32);
             List<MethodInfo> tests = TestClasses.SelectMany(t => t.GetMethods(BindingFlags.Public | BindingFlags.Static | BindingFlags.DeclaredOnly))

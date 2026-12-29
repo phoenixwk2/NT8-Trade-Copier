@@ -18,17 +18,18 @@ using NinjaTrader.NinjaScript.AddOns.TradeCopier;
 namespace TradeCopier.Tests
 {
     /// <summary>The real view, laid out without a window, driving the real groups against the simulated NinjaTrader.</summary>
-    internal static class ViewTests
+    internal static partial class ViewTests
     {
         private sealed class Ui : IDisposable
         {
             private readonly string dir = Path.Combine(Path.GetTempPath(), "TradeCopierTests-" + Guid.NewGuid().ToString("N"));
-            public readonly Bench B = new Bench(3);
+            public readonly Bench B;
             public readonly CopyGroups Groups;
             public CopierView View;
 
-            public Ui(int groups = 1)
+            public Ui(int groups = 1, bool demo = false)
             {
+                B = new Bench(demo ? 2 : 3, demo);
                 Groups = new CopyGroups(dir, "test");
                 for (int i = 0; i < groups; i++)
                 {
@@ -189,13 +190,13 @@ namespace TradeCopier.Tests
                 return texts;
             }
 
-            public void Render(string file, int width = 1060, int height = 800)
+            public void Render(string file, int width = 1060, int height = 800, int scale = 1)
             {
                 Pump();
                 View.Measure(new Size(width, height));
                 View.Arrange(new Rect(0, 0, width, height));
                 View.UpdateLayout();
-                RenderTargetBitmap bmp = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+                RenderTargetBitmap bmp = new RenderTargetBitmap(width * scale, height * scale, 96 * scale, 96 * scale, PixelFormats.Pbgra32);
                 bmp.Render(View);
                 PngBitmapEncoder png = new PngBitmapEncoder();
                 png.Frames.Add(BitmapFrame.Create(bmp));
