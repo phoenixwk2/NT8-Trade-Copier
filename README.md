@@ -54,30 +54,14 @@ is not included.</sub>
 
 ## Quick start
 
-There is no ready-made download. Build the DLL on the PC that runs NinjaTrader.
+1. Download `TradeCopier-1.0.0.zip` from the
+   [latest release](https://github.com/phoenixwk2/NT8-Trade-Copier/releases/latest). Do not unzip it.
+2. In NinjaTrader's Control Center, choose **Tools > Import > NinjaScript Add-On** and pick the zip.
+3. Answer **Yes** to authorize the add-on, restart NinjaTrader when asked, and open **Control Center > New > Trade Copier**.
+4. Add a Copy Group, choose its Master and Followers, press **Save**, then turn it **ON**.
 
-1. Create `src/TradeCopier.local.props` with your NinjaTrader folder
-   ([details](docs/development.md#build)):
-
-   ```xml
-   <Project>
-     <PropertyGroup>
-       <NinjaTraderFolder>C:\Program Files\NinjaTrader 8</NinjaTraderFolder>
-     </PropertyGroup>
-   </Project>
-   ```
-
-2. Build it:
-
-   ```powershell
-   dotnet build src/TradeCopier.csproj -c Release
-   ```
-
-3. Close NinjaTrader and copy `src/bin/Release/TradeCopier.dll` into `Documents\NinjaTrader 8\bin\Custom`.
-4. Start NinjaTrader, authorize the add-on if asked, and open **Control Center > New > Trade Copier**.
-5. Add a Copy Group, choose its Master and Followers, press **Save**, then turn it **ON**.
-
-The [user guide](docs/guide.md) covers each step and every setting.
+The [user guide](docs/guide.md) covers each step and every setting. You can also
+[build the DLL yourself](docs/development.md#build).
 
 ## A look around
 

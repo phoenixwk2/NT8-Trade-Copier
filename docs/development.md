@@ -33,6 +33,17 @@ dotnet build src/TradeCopier.csproj -c Release
 The result is `src/bin/Release/TradeCopier.dll`. It has only been built this way (SDK 10.0.405, with the extra
 properties), not in Visual Studio.
 
+## Release
+
+`scripts/package.ps1` builds the zip that NinjaTrader imports, from a tag, branch or commit in a temporary checkout:
+
+```powershell
+.\scripts\package.ps1 -Ref v1.0.0
+```
+
+It writes `dist/TradeCopier-<version>.zip`, holding `TradeCopier.dll` and an `Info.xml` with the NinjaTrader version the
+DLL was built against. Import it on a PC with NinjaTrader before attaching it to a GitHub release. CI cannot build it.
+
 ## Test
 
 The automated tests run the real engine against a simulated NinjaTrader, so they need neither NinjaTrader nor an
@@ -91,3 +102,6 @@ Checked on NinjaTrader 8.1.9.1, 2026-12-27.
 | Does NinjaTrader find the DLL in `bin\Custom`, or must it be imported? | It finds it at startup. No import and no change to the NinjaScript references is needed. The menu item then appears under Control Center > New. NinjaTrader asks to authorize a new add-on and saves the answer in `Config.xml` under the class name, `TradeCopierAddOn`, with the DLL's modified time. |
 | Which NinjaTrader DLLs must it reference? | `NinjaTrader.Core.dll` (`AddOnBase`) and `NinjaTrader.Gui.dll` (`ControlCenter`, `NTMenuItem`). The build fails without either, and no others are needed for this step. WPF also needs `PresentationCore`, `PresentationFramework` and `WindowsBase` from the .NET Framework, and `System.Xaml` once the add-on has a window of its own. |
 | What does updating the DLL require? | NinjaTrader must be closed. While it runs it locks the file, and copying over it fails with "Device or resource busy". Copying the new DLL over the old one and restarting is enough: 0.1.1 replaced 0.1.0 this way. NinjaTrader asked for authorization again after the update, and the saved time changed to the new DLL's. |
+| What does the import zip need? | The DLL and `Info.xml` in the root of the zip. No `AdditionalReferences.txt`: NinjaTrader adds the reference to `bin\Custom\NinjaTrader.Custom.csproj` itself. Checked 2026-12-29. |
+| What happens on import? | It warns that the add-on runs automatically, and when `TradeCopier.dll` is already there it asks to replace it. Importing works while NinjaTrader runs, even with the DLL loaded, and takes effect after a restart. This also replaced a DLL that had been copied by hand. |
+| What does **Remove NinjaScript Assembly** do? | It deletes the DLL at once and asks for a restart. Groups and logs stay. |
