@@ -49,11 +49,12 @@ namespace TradeCopier.Tests
                 True(applied && problem == null, "save: " + problem);
             }
 
-            public void Open()
+            public void Open(bool onDashboard = false)
             {
                 if (View != null) View.Detach();
                 View = new CopierView(Groups);
                 Pump();
+                if (!onDashboard) Click("Copy Groups");
             }
 
             // Runs what is queued on this thread and lays the view out
@@ -96,6 +97,8 @@ namespace TradeCopier.Tests
             {
                 return All(View).OfType<TextBlock>().Any(t => t.Text.Contains(text) && IsShown(t));
             }
+
+            public IEnumerable<T> All<T>() { return All(View).OfType<T>(); }
 
             private static bool IsShown(DependencyObject d)
             {
@@ -186,10 +189,13 @@ namespace TradeCopier.Tests
                 return texts;
             }
 
-            public void Render(string file)
+            public void Render(string file, int width = 1060, int height = 800)
             {
                 Pump();
-                RenderTargetBitmap bmp = new RenderTargetBitmap(1060, 800, 96, 96, PixelFormats.Pbgra32);
+                View.Measure(new Size(width, height));
+                View.Arrange(new Rect(0, 0, width, height));
+                View.UpdateLayout();
+                RenderTargetBitmap bmp = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
                 bmp.Render(View);
                 PngBitmapEncoder png = new PngBitmapEncoder();
                 png.Frames.Add(BitmapFrame.Create(bmp));
@@ -653,6 +659,94 @@ namespace TradeCopier.Tests
         // ---------------------------------------------------------------- pictures
 
         /// <summary>Draws the window's main states to PNG files, to be looked at. Run with: render folder</summary>
+        public static void View_DashboardOpensFirstAndFollowsCopying()
+        {
+            OnUiThread(() =>
+            {
+                using (Ui ui = new Ui())
+                {
+                    ui.Open(true);
+                    foreach (Account a in ui.B.F.Concat(new[] { ui.B.M }))
+                    {
+                        a.Money[AccountItem.UnrealizedProfitLoss] = 0;
+                        a.Money[AccountItem.RealizedProfitLoss] = 1000.5;
+                    }
+                    ui.Until(() => ui.Shows("+4,002.00"), "the total");
+                    True(ui.Shows("nothing is copying") && ui.Shows("4 accounts"), "tiles while off");
+                    ui.ClickAndAnswer("Copying for " + ui.B.Settings.Name);
+                    ui.Until(() => ui.Shows("3 of 3"), "Followers in sync");
+                    ui.B.F[0].RejectNext = 1;
+                    ui.B.Place(ui.B.M, OrderAction.Buy, 1);
+                    ui.Until(() => ui.Shows("2 of 3") && ui.Shows("Flat, target Long 1") && ui.Shows("Long 1 of 1"), "the Follower that failed");
+                    ui.Until(() => ui.Shows("2 filled") && ui.Shows("3 sent, 1 failed"), "order counts");
+                    ui.Click("Copying for " + ui.B.Settings.Name);
+                    ui.Until(() => !ui.Shows("target Long"), "no targets once off");
+
+                    ui.Click("Trading performance");
+                    True(ui.Shows("Profit factor") && !ui.Shows("Working orders"), "the other table");
+                    ui.B.Es.Last = 5001;
+                    ui.B.Place(ui.B.M, OrderAction.Sell, 1);
+                    ui.Until(() => ui.Shows("no losses") && ui.Shows("100%"), "the Master's trade");
+                    ui.Click("Accounts");
+                    True(ui.Shows("Working orders"), "back again");
+                }
+                using (Ui ui = new Ui(0))
+                {
+                    ui.Open(true);
+                    True(ui.Shows("Add a Copy Group to choose"), "without groups the window opens on Copy Groups");
+                }
+            });
+        }
+
+        public static void View_DashboardReadsOnlyWhileShown()
+        {
+            OnUiThread(() =>
+            {
+                using (Ui ui = new Ui())
+                {
+                    ui.B.M.Money[AccountItem.CashValue] = 1234;
+                    ui.Open(true);
+                    ui.Until(() => ui.Shows("1,234.00"), "the balance");
+                    ui.Click("Logging");
+                    ui.B.M.Money[AccountItem.CashValue] = 5678;
+                    DateTime end = DateTime.UtcNow.AddSeconds(2.5);
+                    ui.Until(() => DateTime.UtcNow > end, "two ticks");
+                    TextBlock hidden = ui.All<TextBlock>().First(t => t.Text == "1,234.00");
+                    ui.Click("Dashboard");
+                    ui.Until(() => hidden.Text == "5,678.00", "a new read, in the same row");
+                }
+            });
+        }
+
+        private static void RenderDashboard(Ui ui, string folder)
+        {
+            int n = 0;
+            foreach (Account a in ui.B.F.Concat(new[] { ui.B.M }))
+            {
+                a.CommissionEach = 1.24;
+                a.Money[AccountItem.UnrealizedProfitLoss] = 84 - 20 * n;
+                a.Money[AccountItem.RealizedProfitLoss] = 310.5 - 200 * n;
+                a.Money[AccountItem.CashValue] = 150310.5 + n++;
+            }
+            foreach (double move in new[] { 4, -2, 3, 5, -1.5 })
+            {
+                ui.B.Place(ui.B.M, OrderAction.Buy, 1);
+                ui.B.Es.Last += move;
+                ui.B.Place(ui.B.M, OrderAction.Sell, 1);
+            }
+            ui.B.Place(ui.B.M, OrderAction.Buy, 2);
+            ui.B.Place(ui.B.F[0], OrderAction.Sell, 1);
+            ui.B.Market.Post(() => FakeMarket.SetPosition(ui.B.F[0], ui.B.Nq, -1));
+            ui.Click("Dashboard");
+            DateTime end = DateTime.UtcNow.AddSeconds(2.5);
+            ui.Until(() => DateTime.UtcNow > end, "two reads");
+            ui.Render(Path.Combine(folder, "8-dashboard.png"));
+            ui.Render(Path.Combine(folder, "9-dashboard-narrow.png"), 820, 480);
+            ui.Click("Trading performance");
+            ui.Render(Path.Combine(folder, "10-dashboard-trades.png"));
+            ui.Click("Copy Groups");
+        }
+
         public static void Render(string folder)
         {
             Directory.CreateDirectory(folder);
@@ -679,6 +773,7 @@ namespace TradeCopier.Tests
                     ui.ClickAndAnswer("Copying for Evaluations", "Yes");
                     ui.Until(() => ui.Shows("Out of Sync"), "Out of Sync");
                     ui.Render(Path.Combine(folder, "1-copying.png"));
+                    RenderDashboard(ui, folder);
                     ui.SelectGroup("Practice");
                     ui.Render(Path.Combine(folder, "2-off.png"));
                     ui.Type("Max position", "1500");

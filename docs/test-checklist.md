@@ -1,7 +1,7 @@
 # Sim test checklist
 
 Detailed steps for the [acceptance checklist](spec.md#acceptance-checklist). This version covers the engine,
-the window and logging, build steps 2 to 4. Steps for the Dashboard come with that step.
+the window, logging and the Dashboard, build steps 2 to 5.
 
 **Sim accounts only.** V5 must be off on every account used here. The automated tests in `tests/` cover the same cases
 against a simulated NinjaTrader. These steps check what a simulation cannot: how NinjaTrader itself behaves.
@@ -113,7 +113,35 @@ Turn it on with interval 3 and settle 1.
 | C2 | After C1, once reconnected, M buys 1 | Followers follow once. No old trade is copied again |
 | C3 | Order Mode with a limit working. Close and restart NinjaTrader | Copying is off. Turning it on offers to re-link or adopt |
 
+## Dashboard
+
+Keep NinjaTrader's Accounts tab in view to compare.
+
+| # | Do | Expect |
+|---|---|---|
+| D1 | Copying off. Open the copier window | It opens on the Dashboard. Every account is listed under its group, with positions and no targets. "Nothing is copying" |
+| D2 | Compare unrealized, realized and balance with the Accounts tab | The same figures. Blank for an account that is not connected, or whose balance is 0 |
+| D3 | Execution Mode on. M buys 2, then sells 2 | Followers show "Long 2 of 2", then Flat. Filled goes up by one per Follower for each of M's fills. Copy delay and slippage appear |
+| D4 | Trading performance | One more trade for M and each Follower. The result matches the change in realized P&L, commission included |
+| D5 | Copying on, M long 1. F1 sells 1 by hand | F1 shows "Flat, target Long 1" in amber and the tile counts one less in sync. Back in line after RESET, and the order counts are not set to 0 |
+| D6 | Order Mode. M buys 1 at market with an ATM bracket | Slippage counts every Follower's market fill. Working orders show 2 for each account |
+| D7 | Click a row in the status strip, then Logging, then Dashboard | Copy Groups with that group, the log, and up-to-date figures again |
+| D8 | Trade on a chart with the Dashboard open | No lag in the chart |
+
 ## Results
+
+**0.5.0, 2026-12-29.** Checked against the copier's log and NinjaTrader's own log.
+
+| Steps | Result |
+|---|---|
+| D1 | Passed, as reported by the tester |
+| D2 | Passed for connected accounts. Live accounts had no trades, so their P&L was 0. A disconnected account was not looked at |
+| D3 | Passed. 4 sent, 4 filled, 0 failed, slippage 0 ticks over 4 fills. Copy delay 154 ms, and 153 ms worked out from the log's times |
+| D4 | Passed. Trades for M, F1 and F2 (12, 16, 11) equal a separate count from NinjaTrader's executions. Results after commission equalled realized P&L earlier the same day |
+| D5 | Passed in the logs, with 2 contracts instead of 1. RESET bought back F1's 2 and the order counts carried on. The tester saw F1 shown as out of sync |
+| D6 | Passed in the logs. All 4 Follower market fills were compared, including one that filled 53 ms before M's (C22). The tester saw the Followers' bracket orders |
+| D7 | Passed, as reported by the tester. Clicks on tabs are not logged |
+| D8 | Passed: no lag seen by the tester. Two limit entries with brackets and one market exit in Order Mode, every Follower order filled or cancelled as M's was |
 
 **0.2.0, 2026-12-27 and 28.** Checked against the copier's log and NinjaTrader's own log.
 

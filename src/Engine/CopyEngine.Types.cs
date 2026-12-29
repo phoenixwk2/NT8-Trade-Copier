@@ -18,6 +18,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public double TickSize;
             public double MasterPrice;      // master fill price that triggered this order (COPY orders only)
             public bool HasMasterPrice;
+            public long MasterReceived;     // Stopwatch time the add-on received that fill, 0 if there is none
         }
 
         private class SlipStat
@@ -39,6 +40,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public int ToPos;
             public double MasterPrice;
             public bool HasMasterPrice;
+            public long MasterReceived;
         }
 
         private class FollowerState
@@ -64,6 +66,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public MarketPosition Side;
             public int Quantity;
             public double Price;
+            public long Received;       // Stopwatch time
         }
 
         private class SyncItem
@@ -130,6 +133,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             public bool Failed;
             public bool Done;
             public bool Filled;             // done because it filled
+            public double UncomparedFill;   // market order: average fill still to be compared with the Master's (0 = none)
             public string Oco = string.Empty;       // follower-side OCO id of the live order ("" if none)
             public string OcoUsedSuffix;            // suffix of the OCO id this twin last submitted with (null = never submitted by this copier run)
             public DateTime GrowSince;              // UTC time a part-filled exit first looked too small (default = it does not)

@@ -8,18 +8,9 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
     // Position and quantity helpers.
     public sealed partial class CopyEngine
     {
-        // Minimum 1 contract whenever the master is in a position (intentional)
         private int ScaleTarget(int masterSigned)
         {
-            if (masterSigned == 0) return 0;
-
-            int abs = Math.Abs(masterSigned);
-            int q = UseQuantityMultiplier
-                ? (int)Math.Round(abs * QuantityMultiplier, MidpointRounding.AwayFromZero)
-                : abs;
-
-            q = Math.Max(1, Math.Min(q, MaxQuantityPerAccount));
-            return Math.Sign(masterSigned) * q;
+            return settings.FollowerTarget(masterSigned);
         }
 
         // No locks held (reads NinjaTrader state)
@@ -54,7 +45,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return 0;
         }
 
-        private static int SignedQty(Position p)
+        internal static int SignedQty(Position p)
         {
             if (p.MarketPosition == MarketPosition.Long) return p.Quantity;
             if (p.MarketPosition == MarketPosition.Short) return -p.Quantity;
@@ -79,7 +70,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             return acc.Name + "|" + inst.FullName;
         }
 
-        private static string FormatPos(int signed)
+        internal static string FormatPos(int signed)
         {
             if (signed == 0) return "Flat";
             return signed > 0 ? "Long " + signed : "Short " + (-signed);

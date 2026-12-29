@@ -93,6 +93,7 @@ Faults in V5 that the add-on fixes. The [change log](../CHANGELOG.md) has the de
 24. **Turning on Execution Mode** while Order Mode's copies are still working asks whether to cancel them, leave them or
     leave copying off. (C14)
 25. **Answers to every question** are logged, by the button that was clicked. V5 left some out. (C19)
+26. **Slippage of an Order Mode market order** that fills before the Master's is worked out too. V5 left it out. (C22)
 
 Two V5 details that are easy to lose in the port:
 
@@ -105,7 +106,8 @@ Two V5 details that are easy to lose in the port:
 
 - **Status strip**, always visible: one compact row per Copy Group with Master, Follower count, mode, status, ON/OFF and
   RESET.
-- **Dashboard tab**, first and read-only.
+- **Dashboard tab**, first and read-only. The window opens on it, or on Copy Groups while there are no groups. Clicking a
+  row in the status strip shows that group in Copy Groups.
 - **Copy Groups tab**: add, edit and remove groups, their Followers and their settings.
   - Edits count only after Save. A group with unsaved edits cannot be turned on or RESET, but can always be turned off.
   - Each Follower shows whether it is not connected or also in another group.
@@ -113,44 +115,60 @@ Two V5 details that are easy to lose in the port:
   - The live log is shown only in debug mode, newest line at the bottom, and keeps the last 1,000 lines.
   - The tab's name says when debug is on. Changes here need no Save.
 - There is no single switch for all groups.
-- The Dashboard tab stays hidden until it is built (build step 5).
 - Questions and warnings appear inside the window, so charts keep working while one is open.
 
 ### Dashboard
 
-Covers the current session only. It refreshes about once a second, only while the window is open, and never on the order
-path. ON/OFF and Out of Sync changes show immediately.
+Covers the current trading day only. It refreshes about once a second, only while it is shown, and never on the order path.
+ON/OFF and Out of Sync changes show immediately.
+
+The trading day starts at 6:00 PM New York time. Orders, slippage, copy delay and trades count from then. RESET, turning
+copying off and removing a group clear nothing. The figures the copier measures itself start again from zero when
+NinjaTrader restarts. P&L and balance come from NinjaTrader or the broker and follow their own day.
 
 KPI tiles:
 
-- Total P&L for the day across all accounts in Copy Groups
-- Followers in sync, for example 9 of 10
+- Total P&L for the day across all accounts in Copy Groups. An account in more than one group counts once. The tile says
+  how many accounts it covers. It is blank if they are in different currencies.
+- Followers in sync, for example 9 of 10. Only groups that are copying count. In sync means connected and holding the
+  Follower Target in every instrument. A failed copy can leave a group Out of Sync with every position right.
 - Orders sent, filled and failed
 - Average slippage against the Master's fill, in ticks. This counts Execution Mode copies and Order Mode market orders.
   V5 compares Order Mode limit and stop fills with their own order price, so those stay in the log and out of this figure.
+  A market order that fills before the Master's is compared when the Master's order is done.
 - Average copy delay, from the add-on receiving the Master fill to it receiving the Follower fill, on this PC's clock.
   Execution Mode only.
+
+One table with two buttons switches between the accounts and their trading performance.
 
 Account table, one row per account under its Master:
 
 - Connection status
-- Net position against its Follower Target, per instrument
+- Net position against its Follower Target, per instrument. While copying is off, only the position.
 - Working order count
 - Unrealized, realized and total P&L for the day
 - Account balance
 
-**Verify** which of these money figures NinjaTrader supplies for each connection type. Show a blank, not zero, when one
-is missing.
+Checked on NinjaTrader 8.1.9.1, 2026-12-29, on Tradovate accounts and on Sim accounts over that connection: balance is
+supplied on both. Realized P&L is after commission, and on Sim it equals the sum of the day's trades. The Tradovate
+accounts had no trades that day, so their P&L was 0 and is still to be seen with a trade.
+
+NinjaTrader reports a figure it does not have as 0, never as missing. A balance of 0 is therefore shown as a blank, and so
+is every figure of an account that is not connected. A P&L of 0 is shown as 0.00, because it can be true. **Verify** this
+again for any other connection type.
 
 ### Trading performance
 
-Per account, for the current session. A trade is counted when a position returns to flat or reverses.
+Per account, for the current trading day. A trade is counted when a position returns to flat or reverses. Every trade on
+the account counts, copied or not, including those before the add-on started if NinjaTrader still lists them. Figures are
+after commission and fees. A trade whose entry NinjaTrader no longer lists is left out, because its result is unknown.
 
-- Win rate
+- Number of trades
+- Win rate. A trade that ends at exactly zero is a trade but not a win.
 - Profit factor
 - Average win and average loss
 - Expectancy per trade
-- Maximum drawdown
+- Maximum drawdown: the largest fall of the day's running result, counted in closed trades and starting from zero
 
 Sharpe and Sortino are left to the multi-day version, because both are normally worked out from a series of daily
 returns, which one session does not have.

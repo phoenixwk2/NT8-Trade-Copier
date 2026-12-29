@@ -162,10 +162,6 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 return false;
             }
 
-            Interlocked.Exchange(ref ordersSent, 0);
-            Interlocked.Exchange(ref ordersFilled, 0);
-            Interlocked.Exchange(ref ordersFailed, 0);
-
             Log("=== RESET: syncing positions ===");
             queued = true;
             EnqueueReset(plan, unmanaged, cancelFirst);
@@ -368,7 +364,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 foreach (KeyValuePair<string, Instrument> kv in insts)
                 {
                     int target = ScaleTarget(GetMasterNet(kv.Key));
-                    moves.AddRange(PlanMoves(kv.Value, target, states[kv.Key], "SYNC", 0, false));
+                    moves.AddRange(PlanMoves(kv.Value, target, states[kv.Key], "SYNC", null));
                 }
                 if (moves.Count > 0)
                     ClearLateExitsLocked();     // these moves already bring every follower into line

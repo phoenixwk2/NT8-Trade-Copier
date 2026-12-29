@@ -420,7 +420,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private void FailTwinLocked(MirrorTwin tw, string why)
         {
             tw.Failed = true;
-            Interlocked.Increment(ref ordersFailed);
+            figures.AddFailed();
             outOfSync = true;
             LogWarning(why + " - Order Mode does not retry; check follower, then RESET/flatten as needed");
         }
@@ -467,6 +467,15 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
                 if (IsTerminal(ev.State))
                 {
+                    if (g.HasMasterFill)
+                    {
+                        foreach (MirrorTwin tw in g.Twins.Values)
+                        {
+                            if (tw.UncomparedFill <= 0) continue;
+                            LogTwinSlippage(tw, tw.SentQty, tw.UncomparedFill, g.MasterAvgFill, "master fill");
+                            tw.UncomparedFill = 0;
+                        }
+                    }
                     if (!g.MasterTerminal)
                     {
                         g.MasterTerminal = true;
@@ -922,7 +931,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             try
             {
                 tw.Account.Submit(new Order[] { order });
-                Interlocked.Increment(ref ordersSent);
+                figures.AddSent();
                 Log("  " + tw.Account.Name + ": " + action + " " + a.Qty + " " + g.Instrument.FullName + " "
                     + TypeLabel(g.Type) + PriceLabel(g.Type, a.Limit, a.Stop)
                     + " [" + (g.IsExit ? "EXIT" : "ENTRY") + " " + ShortId(g.MasterId) + "]");
@@ -1003,7 +1012,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             {
                 tw.Failed = true;
             }
-            Interlocked.Increment(ref ordersFailed);
+            figures.AddFailed();
             outOfSync = true;
             LogError(why + " - order NOT sent; Order Mode does not retry");
             UpdateStatusAsync();
@@ -1030,7 +1039,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             {
                 tw.Done = true;
                 tw.Filled = true;
-                Interlocked.Increment(ref ordersFilled);
+                figures.AddFilled();
                 if (!string.IsNullOrEmpty(tw.Oco))
                     ocoFills[tw.Oco] = DateTime.Now;     // OCO siblings are about to be cancelled by NinjaTrader - expected
                 if (g.IsExit && g.MasterTerminal)
@@ -1061,7 +1070,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 else
                 {
                     tw.Failed = true;
-                    Interlocked.Increment(ref ordersFailed);
+                    figures.AddFailed();
                     outOfSync = true;
                     LogWarning("ORDER Cancelled on " + tw.Account.Name + " (not requested by copier, " + detail
                         + ") for master order " + ShortId(g.MasterId) + " - follower may be out of sync");
@@ -1074,7 +1083,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             else
             {
                 tw.Failed = true;
-                Interlocked.Increment(ref ordersFailed);
+                figures.AddFailed();
                 outOfSync = true;
                 LogError("ORDER " + state + " on " + tw.Account.Name + " for master order " + ShortId(g.MasterId)
                     + " (" + detail + "). Not retried; see Log tab for broker message.");
@@ -1084,7 +1093,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         }
 
         // Inside syncLock. Slippage in ticks (+ = worse than the reference, - = better):
-        //   market -> vs the master's average fill (if the master has filled), limit -> vs limit price, stops -> vs stop price.
+        //   market -> vs the master's average fill, once its order is done, limit -> vs limit price, stops -> vs stop price.
         private void LogTwinFill(MirrorTwin tw, int qty, double avgFill)
         {
             MirrorGroup g = tw.Group;
@@ -1102,7 +1111,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             string refName = null;
             if (g.Type == OrderType.Market)
             {
-                if (g.HasMasterFill) { refPx = g.MasterAvgFill; refName = "master fill"; }
+                if (g.HasMasterFill && g.MasterTerminal) { refPx = g.MasterAvgFill; refName = "master fill"; }
             }
             else if (g.Type == OrderType.Limit)
             {
@@ -1115,11 +1124,22 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
             if (refName == null || g.TickSize <= 0)
             {
+                if (g.Type == OrderType.Market && g.TickSize > 0 && !g.MasterTerminal)
+                    tw.UncomparedFill = avgFill;        // compared when the master's order is done
                 Log("FILL " + tw.Account.Name + " " + g.Instrument.FullName + " " + side + " " + qty + " @ " + Px(avgFill)
-                    + " [" + kind + " " + TypeLabel(g.Type) + " - no price to compare]");
+                    + " [" + kind + " " + TypeLabel(g.Type) + " - no price to compare" + (tw.UncomparedFill > 0 ? " yet" : string.Empty) + "]");
                 return;
             }
 
+            LogTwinSlippage(tw, qty, avgFill, refPx, refName);
+        }
+
+        // Inside syncLock
+        private void LogTwinSlippage(MirrorTwin tw, int qty, double avgFill, double refPx, string refName)
+        {
+            MirrorGroup g = tw.Group;
+            string side = g.Dir > 0 ? "BUY" : "SELL";
+            string kind = g.IsExit ? "EXIT" : "ENTRY";
             double ticks = Math.Round(g.Dir * (avgFill - refPx) / g.TickSize, 2);
 
             string statKey = tw.Account.Name + "/" + TypeLabel(g.Type);
@@ -1131,6 +1151,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             }
             st.Count++;
             st.SumTicks += ticks;
+            if (g.Type == OrderType.Market) figures.AddSlippage(ticks);     // the others are measured against their own price
 
             System.Globalization.CultureInfo inv = System.Globalization.CultureInfo.InvariantCulture;
             string verdict = ticks > 0 ? "worse" : (ticks < 0 ? "better" : "same");

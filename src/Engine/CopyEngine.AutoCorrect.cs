@@ -334,7 +334,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                     string blocked = WhyBlocked(a.Follower, a.Instrument, a.Target - a.Cur, IsConnected(a.Follower));
                     if (blocked != null)
                     {
-                        Interlocked.Increment(ref ordersFailed);
+                        figures.AddFailed();
                         outOfSync = true;
                         LogWarning("AUTO-CORRECT: " + blocked + " Its exit orders are left working.");
                         UpdateStatusAsync();
@@ -391,7 +391,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 {
                     if (!isCopyEnabled || terminated) return;
                     commanded.Remove(FollowerKey(a.Follower, a.Instrument));     // plan from the REAL position
-                    moves = PlanMoves(a.Instrument, a.Target, one, "AUTO", 0, false);
+                    moves = PlanMoves(a.Instrument, a.Target, one, "AUTO", null);
                 }
 
                 SubmitMoves(moves);

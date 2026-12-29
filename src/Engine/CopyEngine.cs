@@ -101,10 +101,7 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         private volatile bool outOfSync;        // FAILURE causes - stay until RESET / next Enable
         private volatile bool outOfSyncPos;     // POSITION causes - auto-correct clears it once every follower matches
 
-        // Stats (Interlocked)
-        private int ordersSent;
-        private int ordersFilled;
-        private int ordersFailed;
+        private readonly CopyFigures figures;   // shared by all groups
 
         #endregion
 
@@ -166,10 +163,11 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
 
         #region Lifetime
 
-        public CopyEngine(CopyGroupSettings settings, ICopyLog log)
+        public CopyEngine(CopyGroupSettings settings, ICopyLog log, CopyFigures figures)
         {
             this.settings = settings.Clone();
             this.log = log;
+            this.figures = figures;
             StartWorker();
             Connection.ConnectionStatusUpdate += OnConnectionStatusUpdate;
         }
@@ -335,9 +333,6 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
             s.Copying = isCopyEnabled;
             s.Enabling = enablePending;
             s.OutOfSync = outOfSync || outOfSyncPos;
-            s.OrdersSent = ordersSent;
-            s.OrdersFilled = ordersFilled;
-            s.OrdersFailed = ordersFailed;
             lock (syncLock)
             {
                 CountTwinsLocked(out s.TwinsLive, out s.TwinsHeld, null);
@@ -377,9 +372,6 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
         public bool Copying;
         public bool Enabling;
         public bool OutOfSync;
-        public int OrdersSent;
-        public int OrdersFilled;
-        public int OrdersFailed;
         public int TwinsLive;
         public int TwinsHeld;
     }

@@ -130,14 +130,12 @@ namespace NinjaTrader.NinjaScript.AddOns.TradeCopier
                 row.Reset.IsEnabled = !isUnsaved && !groups.IsResetLockedOut(row.Engine);
                 AutomationProperties.SetName(row.Reset, "RESET " + s.Name);
 
-                string state = st.Copying ? "Copying" : st.Enabling ? "Enabling\u2026" : row.Engine.IsLocked ? "RESET running" : "Off";
-                string shown = state + "|" + st.OutOfSync + "|" + missing + "|" + isUnsaved;
+                bool resetting = !on && row.Engine.IsLocked;
+                string shown = st.Copying + "|" + st.Enabling + "|" + resetting + "|" + st.OutOfSync + "|" + missing + "|" + isUnsaved;
                 if (shown == row.Shown) continue;
                 row.Shown = shown;
                 row.Status.Children.Clear();
-                row.Status.Children.Add(st.Copying ? Theme.Pill(state, Theme.Green, Theme.GreenBack)
-                    : state == "Off" ? Theme.Pill(state, Theme.Text, Theme.GrayBack) : Theme.Pill(state, Theme.BlueText, Theme.BlueBack));
-                if (st.OutOfSync) row.Status.Children.Add(Theme.Pill("\u26A0 Out of Sync", Theme.Amber, Theme.AmberBack));
+                foreach (Border pill in Theme.StatusPills(st, resetting)) row.Status.Children.Add(pill);
                 if (missing > 0) row.Status.Children.Add(Theme.Pill(missing + " not connected", Theme.Amber, Theme.AmberBack));
                 if (isUnsaved) row.Status.Children.Add(Theme.Pill("Unsaved changes", Theme.BlueText, Theme.BlueBack));
             }

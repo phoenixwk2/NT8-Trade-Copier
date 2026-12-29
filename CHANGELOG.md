@@ -10,6 +10,35 @@ that change undone.
 - A new entry says what was wrong, what changed, where, which tests guard it, and what to watch.
 - The commits named here are on `feat/engine`, unless the entry names another branch.
 
+## 0.5.0 - 2026-12-29 - build step 5, the Dashboard (Sim check: D1 to D8, passed 2026-12-29)
+
+Branch `feat/dashboard`. Which orders are sent, and when, is unchanged.
+
+**C21 - The copier's own figures count per trading day**. Commit `e2e5f8d`
+- Was: orders sent, filled and failed were counted per group, set back to 0 by RESET, and shown nowhere. Copy delay was not
+  measured.
+- Now: one set of figures for all groups, from 6:00 PM New York time: orders, slippage against the Master's fill, and copy
+  delay in Execution Mode. RESET, turning copying off and removing a group no longer clear them. A restart does.
+- Code: `src/Engine/CopyFigures.cs`, `src/Engine/TradingDay.cs`, and calls in `src/Engine`. Tests: `Day_*`, `Figures_*`.
+
+**C22 - Slippage of Order Mode market orders** (26). Commit `cddd5ab`
+- Was: a Follower's market order that filled before the Master's had "no price to compare", 7 of 68 in the logs so far. If
+  the Master's order was part-filled at that moment, the unfinished average was used. V5 had the same faults.
+- Now: the comparison waits until the Master's order is done. The log then has a FILL line ending in "no price to compare
+  yet" and a SLIP line later.
+- Code: `UpdateGroup`, `LogTwinFill`, `LogTwinSlippage` in `src/Engine/CopyEngine.OrderMode.cs`. Tests: `Order_MarketFill*`.
+- Watch: only the log and the average change. If the Master's order is cancelled without a fill, nothing is compared.
+  Without C22, `Figures_OrderModeCountsOnlyMarketSlippage` of C21 fails too.
+
+**C23 - Dashboard tab**. Commits `cf6f8d6`, `59da996`
+- Now: the window opens on a Dashboard with the day's key figures and a table that switches between the accounts and their
+  trading performance. It reads NinjaTrader about once a second on its own thread, only while the tab is shown.
+- Code: `src/Window/DashboardTab.cs`, `src/Groups/DashboardReader.cs`, `src/Groups/TradeStats.cs`,
+  `src/Window/CopierView.cs`. Tests: `Trades_*`, `Read_*`, `View_Dashboard*`.
+- Watch: a P&L that a connection does not supply looks like 0.00, because NinjaTrader reports it as 0. P&L on a live
+  account with a trade is still to be seen. A result is in the instrument's own currency, so it is wrong for an
+  instrument priced in another currency than the account.
+
 ## 0.4.1 - 2026-12-29 - found in the code review of 0.4.0 (installed 2026-12-29; C20 is proven by its automated test only)
 
 **C20 - Closing the add-on could erase the saved Copy Groups**. Commit `519dc3a`. Branch `feat/logging`

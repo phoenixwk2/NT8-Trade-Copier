@@ -3,9 +3,12 @@
 A NinjaTrader 8 add-on that copies trading from one account to others. See the [specification](docs/spec.md) and the
 [glossary](GLOSSARY.md). The [change log](CHANGELOG.md) lists every change and how to undo it.
 
-**Status:** build step 4, logging. Control Center > New > Trade Copier opens it. Add a Copy Group, choose its Master and
-Followers, press Save, then turn it ON. **It sends orders.** Only simulation accounts can be used until the whole
+**Status:** build step 5, the Dashboard, checked on Sim. Control Center > New > Trade Copier opens it. Add a Copy Group,
+choose its Master and Followers, press Save, then turn it ON. **It sends orders.** Only simulation accounts can be used until the whole
 acceptance checklist passes.
+
+The window opens on the Dashboard: the day's P&L, orders, slippage and copy delay, and each account's position and trading
+performance. The day starts at 6:00 PM New York time. Ideas for later are in the [roadmap](ROADMAP.md).
 
 Copy Groups are saved in `Documents\NinjaTrader 8\TradeCopier\settings.xml`. Copying is always off after a restart.
 
