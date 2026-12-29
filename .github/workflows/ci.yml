@@ -1,0 +1,28 @@
+# Runs the tests against the simulated NinjaTrader. The add-on itself is not built: that needs NinjaTrader's own DLLs.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:            # the name scripts/protect-github.ps1 requires before a merge
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      # Actions are pinned to a commit; Dependabot moves the pins
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet run --project tests/TradeCopier.Tests.csproj -c Release

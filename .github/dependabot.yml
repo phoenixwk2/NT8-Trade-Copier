@@ -1,0 +1,10 @@
+# The projects use no NuGet packages of their own, so only the workflow's actions can go out of date.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
