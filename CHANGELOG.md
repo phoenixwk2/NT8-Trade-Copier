@@ -14,7 +14,7 @@ that change undone.
 
 Branch `feat/allow-live-accounts`. How orders are copied is unchanged.
 
-**C24 - Every account can be used, live ones included**
+**C24 - Every account can be used, live ones included**. Commit `d2bd159`
 - Was: only simulation accounts were listed, and turning on or RESET was refused if the settings file named another (C16).
 - Now: every account NinjaTrader knows is listed and can be Master or Follower. Decided by the user after the acceptance
   checklist passed on 0.5.0. There is no extra question or limit for a live account.

@@ -142,7 +142,16 @@ says otherwise: ATM strategy None on M, multiplier off, max position 10, Auto-Co
 | S5 | Copying off. V5 in Order Mode copies a limit far from the market from M to F1. Turn V5 off, turn copying on. Then cancel both orders and remove V5 | Refused, naming F1 |
 | S6 | Live accounts flat with no orders. Execution Mode, M long 1. Internet off, then on. M buys 1, then goes flat | Warning and OUT OF SYNC. No order while disconnecting or reconnecting. Then each fill is copied once |
 
+## Check of 1.0.0
+
+| # | Do | Expect |
+|---|---|---|
+| N1 | Open the copier after installing 1.0.0. Look at the Master list and the Followers | The group is as it was and copying is off. All accounts are listed, live ones too |
+| N2 | Sim accounts only, Execution Mode, copying on. M buys 1, then goes flat | Both Followers long 1, then flat |
+
 ## Results
+
+**1.0.0.** N1 and N2 **open**.
 
 **0.5.0, acceptance.** Run 2026-12-29: S1 to S6 passed. Checked against the copier's log and NinjaTrader's own log.
 
