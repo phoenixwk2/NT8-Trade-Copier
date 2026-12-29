@@ -186,10 +186,13 @@ in 0.2.3 is covered only by its automated test.
 | Steps | Result |
 |---|---|
 | L1 | Done by the user, who reported no problem. The log shows the start with debug off and 30 days |
-| L2 | **Partly.** Debug lines were written from the switch on, and M's market buy of 1 reached both Followers at M's price. The buy had no ATM bracket, so copying a stop and target with debug on is still to be checked. The live log is as seen by the user |
+| L2 | Passed on the second run; the first had no bracket. With debug on, M's ATM entry reached both Followers, each with its own stop and target sharing one OCO id |
+| L3 | Passed. M's stop was moved 11 times with debug on, and all three stops ended at the same price. The reader's place and the copied lines are as seen by the user, who reported no problem |
 | L4 | Passed. Debug was turned off while copying and M's close was copied to both Followers. No DEBUG line follows the switch |
+| L5 | Passed. F1's copy was cancelled by hand, and one warning starting with "Trade Copier" is in NinjaTrader's log 1 ms later. Whether a box or sound came with it is not noted. This was a warning; an error, as for a rejected order, has not been seen yet |
+| L6 | Passed. 60 days was saved and used after the restart, with no sign of debug being on. NinjaTrader closed without a question while copying was on |
 
-**Open:** the bracket in L2, L3 and L5 to L8.
+**Open:** L7 and L8.
 
 ## Watched in live use
 
